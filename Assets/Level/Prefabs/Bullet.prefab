@@ -164,4 +164,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2623fb71714ad5a4e85b3d0aaab30c0b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::AfterLight.Projectile
-  Speed: 50
+  Speed: 75
+  ImpactEffect: {fileID: 1959364851014774560, guid: 53aa1f809ea888d45842f1eae08e0729, type: 3}
+  ImpactEffectDuration: 1.5

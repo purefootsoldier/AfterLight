@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ff999518468762c4fbb83dafce99531e, type: 3}
+  m_Name: CAR-014
+  m_EditorClassIdentifier: Assembly-CSharp::AfterLight.UpgradeData
+  Id: CAR-014
+  Nombre: "Recarga t\xE1ctica"
+  Categoria: Combate
+  Icono: {fileID: 21300000, guid: 73d45591c66988e46ae961d73001062e, type: 3}
+  Stat: 13
+  ValorPorNivel: -0.1
+  NivelMaximo: 4
+  Efecto: '{0} de tiempo de recarga'
+  Disponible: 1

@@ -127,11 +127,14 @@ namespace AfterLight
             if (Nivel) Nivel.text = nivel.ToString();
             if (Racha) Racha.text = racha.ToString();
             if (CristalesTitulo) CristalesTitulo.text = $"CRISTALES {cristales}/{necesarios}";
+            // Con más cristales necesarios que gemas, cada gema representa una parte proporcional del nivel.
+            int gemas = Mathf.Min(necesarios, Gemas.Length);
+            int llenas = necesarios > Gemas.Length ? Mathf.FloorToInt((float)cristales * gemas / necesarios) : cristales;
             for (int i = 0; i < Gemas.Length; i++)
             {
                 if (!Gemas[i]) continue;
-                Gemas[i].gameObject.SetActive(i < necesarios);
-                Gemas[i].sprite = i < cristales ? GemaLlena : GemaVacia;
+                Gemas[i].gameObject.SetActive(i < gemas);
+                Gemas[i].sprite = i < llenas ? GemaLlena : GemaVacia;
             }
         }
 

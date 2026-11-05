@@ -69,7 +69,7 @@ namespace AfterLight
         private void Update()
         {
             var kb = Keyboard.current;
-            if (kb == null || Juego.EnPausa) return;   // con la pausa abierta quedarían dos menús respondiendo
+            if (kb == null || Juego.EnPausa || Juego.EligiendoMejora) return;   // con la pausa abierta quedarían dos menús respondiendo
             if (kb.f9Key.wasPressedThisFrame) MostrarGameOver();
             if (kb.f10Key.wasPressedThisFrame) MostrarVictoria();
         }

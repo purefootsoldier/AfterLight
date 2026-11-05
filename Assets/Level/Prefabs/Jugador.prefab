@@ -486,6 +486,11 @@ GameObject:
   - component: {fileID: 7082014529094652708}
   - component: {fileID: 9006682567605004779}
   - component: {fileID: 5067057923835771656}
+  - component: {fileID: 1544228950209583774}
+  - component: {fileID: 4901884094176474549}
+  - component: {fileID: 8015714873269789903}
+  - component: {fileID: 2161330062484975020}
+  - component: {fileID: 1956093454991460053}
   m_Layer: 0
   m_Name: Jugador
   m_TagString: Untagged
@@ -673,6 +678,102 @@ MonoBehaviour:
   LegTurnSpeed: 360
   NeutralHips: {x: 0, y: -0, z: -0, w: 1}
   NeutralHipsMeasured: 1
+--- !u!114 &1544228950209583774
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6038845261106466445}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cb9e30a6820512e419b1ec1275a7e075, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::AfterLight.Health
+  MaxHealth: 100
+  DamageMultiplier: 1
+  DamageReduction: 0
+  InvulnerabilityTime: 0
+--- !u!114 &4901884094176474549
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6038845261106466445}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cf1a398f0ba174a4081b42772e7e4fc7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::AfterLight.PlayerHealth
+--- !u!114 &8015714873269789903
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6038845261106466445}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 183d8ea2491122a42b4aa3c9141b1bfd, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::AfterLight.FlashlightSystem
+  Luz: {fileID: 2518816565160511522}
+  Range: 8
+  BeamAngle: 60
+  DamageBonus: 0.25
+  WeaknessPersistence: 0.5
+--- !u!114 &2161330062484975020
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6038845261106466445}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 072dde42e02b69842943848aefe988b9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::AfterLight.UpgradeSystem
+  Catalogo:
+  - {fileID: 11400000, guid: 191bd89e283a8ac4c979ad49a1a3465f, type: 2}
+  - {fileID: 11400000, guid: 4851539820e0a3d4d85548cc37c3b470, type: 2}
+  - {fileID: 11400000, guid: ba4048a7d80ff904b85a581a3307994f, type: 2}
+  - {fileID: 11400000, guid: 0cd331aec8562c94ba2b1475c8964d5a, type: 2}
+  - {fileID: 11400000, guid: f3c8a8c89e197ad409d5ae66713b2ba9, type: 2}
+  - {fileID: 11400000, guid: 181579ffc9ea0374b94a479a69cddc78, type: 2}
+  - {fileID: 11400000, guid: 7b1459bd9160fd04088e3fa57ab5cb15, type: 2}
+  - {fileID: 11400000, guid: 71e28d895a780c44ab47e04df24b7fd2, type: 2}
+  - {fileID: 11400000, guid: 3abb5531dae349543a4ee3d0dc7c98b5, type: 2}
+  - {fileID: 11400000, guid: 26c7ee0cc0a1d5648b94511308315c7a, type: 2}
+  - {fileID: 11400000, guid: 9480e0e7655c67840b2bff6a82c77c18, type: 2}
+  - {fileID: 11400000, guid: ecef36d9da9d14b4cba11af6c8d48b1e, type: 2}
+  - {fileID: 11400000, guid: 27c818fc99c65434a913583f960039fe, type: 2}
+  - {fileID: 11400000, guid: 4a2a8849e5faf5140a0f14cf6a843691, type: 2}
+  - {fileID: 11400000, guid: b558df14e7bb81d4d919edf3c0f527df, type: 2}
+  - {fileID: 11400000, guid: c9b58069a2ea7e943a3dc50ef0019aec, type: 2}
+  - {fileID: 11400000, guid: 4ab31a01d87d99546bb9a6fa616a0d6a, type: 2}
+  - {fileID: 11400000, guid: b6fc140ed5887574baa6890b10f6ecde, type: 2}
+  - {fileID: 11400000, guid: 9e89a5619d8ee244fb229e355af6fa07, type: 2}
+  - {fileID: 11400000, guid: 40626703da6b69042bfa619c01b381da, type: 2}
+  - {fileID: 11400000, guid: 3dafffe66bd118b4695400758297cef2, type: 2}
+  OpcionesPorSeleccion: 3
+--- !u!114 &1956093454991460053
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6038845261106466445}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ea7416ab0cc4faa4d8d3b8a8985350ac, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::AfterLight.ProgressionSystem
+  CristalPrefab: {fileID: 2212285564276530837, guid: af710f091011eac449b5799ea0ed146f, type: 3}
+  CristalesPrimerNivel: 5
+  IncrementoPorNivel: 3
+  RadioRecoleccion: 1.5
 --- !u!1 &6569693545667253255
 GameObject:
   m_ObjectHideFlags: 0

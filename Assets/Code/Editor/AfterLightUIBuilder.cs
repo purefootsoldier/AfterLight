@@ -69,9 +69,10 @@ public static class AfterLightUIBuilder
             var hud = Guardar(CrearHUD(), UiDir + "HUD.prefab");
             var pausa = Guardar(CrearPausa(), UiDir + "Pausa.prefab");
             var fin = Guardar(CrearFinPartida(), UiDir + "FinPartida.prefab");
+            var mejoras = Guardar(CrearPantallaMejoras(), UiDir + "PantallaMejoras.prefab");
             var jugador = CrearPrefabJugador();
             CrearMenuPrincipal();
-            MontarCentroHades(jugador, hud, pausa, fin);
+            MontarCentroHades(jugador, hud, pausa, fin, mejoras);
         }
         finally
         {
@@ -97,6 +98,11 @@ public static class AfterLightUIBuilder
             imp.spriteBorder = bordes.TryGetValue(n, out var b) ? b : Vector4.zero;
             imp.SaveAndReimport();
         }
+        CargarSprites();
+    }
+
+    static void CargarSprites()
+    {
         Sprite S(string n) => AssetDatabase.LoadAssetAtPath<Sprite>(SpritesDir + n + ".png");
         SLobo = S("UI_Lobo"); SDestello = S("UI_Destello"); SMira = S("UI_Mira"); SGemaLlena = S("UI_Gema_Llena"); SGemaVacia = S("UI_Gema_Vacia");
         SRayo = S("UI_Rayo"); SPanel = S("UI_Panel"); SSolido = S("UI_Solido"); SPildora = S("UI_Pildora"); SHaz = S("UI_Haz");
@@ -121,6 +127,23 @@ public static class AfterLightUIBuilder
         FKelly = F("KellySlab-Regular.ttf", "KellySlab SDF"); FInter = F("Inter-Regular.ttf", "Inter SDF");
         FInterBold = F("Inter-Bold.ttf", "Inter Bold SDF"); FKdam = F("KdamThmorPro-Regular.ttf", "KdamThmorPro SDF");
         AssetDatabase.SaveAssets();
+    }
+
+    // Solo la pantalla «Elige una mejora» (la usa AfterLight > Montar subida de nivel y mejoras sin rehacer el resto).
+    public static GameObject ConstruirPantallaMejoras()
+    {
+        Directory.CreateDirectory(UiDir);
+        CargarSprites();
+        PrepararFuentes();
+        var activa = SceneManager.GetActiveScene();
+        var temporal = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive);
+        SceneManager.SetActiveScene(temporal);
+        try { return Guardar(CrearPantallaMejoras(), UiDir + "PantallaMejoras.prefab"); }
+        finally
+        {
+            if (activa.IsValid() && activa.isLoaded) SceneManager.SetActiveScene(activa);
+            EditorSceneManager.CloseScene(temporal, true);
+        }
     }
 
     static GameObject Guardar(GameObject go, string path)
@@ -365,6 +388,62 @@ public static class AfterLightUIBuilder
         return root;
     }
 
+    // «Subida de nivel / Elige una mejora»: tres cartas de 400 × 500 con 40 px entre ellas (centradas), desde y 382.
+    static GameObject CrearPantallaMejoras()
+    {
+        var root = Lienzo("PantallaMejoras", 55);
+        var pm = root.AddComponent<PantallaMejoras>();
+        var panel = Estirar(root.transform, "Panel"); pm.Panel = panel.gameObject;
+        Img(panel, null, Color.black).raycastTarget = true;     // en espacio lineal un negro al 96 % deja ver el HUD
+        Txt(Centro(panel, "Antetitulo", 182, 800, 30), "SUBIDA DE NIVEL", FInterBold, 22, RojoTexto);
+        Titulo(panel, "Titulo", "ELIGE UNA MEJORA", 250, 100);
+        Separador(panel, 330);
+        for (int i = 0; i < 3; i++)
+        {
+            var carta = Centro(panel, "Carta" + i, 382 + 250, 400, 500, (i - 1) * 440);
+            var cm = carta.gameObject.AddComponent<CartaMejora>(); cm.Raiz = carta;
+            cm.Fondo = Img(Estirar(carta, "Fondo"), SSolido, CartaMejora.FondoNormal, true); cm.Fondo.raycastTarget = true;
+            cm.Borde = Marco(carta, CartaMejora.BordeNormal);
+            cm.Icono = Img(Centro(carta, "Icono", 115, 96, 96), null, RojoTexto); cm.Icono.preserveAspect = true;
+            cm.Categoria = Txt(Centro(carta, "Categoria", 210, 360, 22), "", FInterBold, 14, RojoTexto);
+            cm.Nombre = Txt(Centro(carta, "Nombre", 252, 380, 40), "", FKelly, 28, Blanco);
+            cm.Nombre.enableAutoSizing = true; cm.Nombre.fontSizeMax = 28; cm.Nombre.fontSizeMin = 18;
+            cm.Nivel = Txt(Centro(carta, "Nivel", 287, 360, 22), "", FInterBold, 14, Gris);
+            cm.Efecto = Txt(Centro(carta, "Efecto", 354, 360, 60), "", FInter, 20, Blanco);
+            cm.Efecto.textWrappingMode = TextWrappingModes.Normal;
+            var boton = Centro(carta, "Boton", 437, 280, 48);
+            cm.Boton = Img(boton, SSolido, CartaMejora.BotonNormal, true);
+            cm.BotonBorde = Marco(boton, CartaMejora.ContornoBoton);
+            cm.BotonTexto = Txt(Estirar(boton, "Texto"), "ELEGIR", FInterBold, 16, Gris);
+            pm.Cartas[i] = cm;
+        }
+        pm.MensajeEnlace = Txt(Centro(panel, "Enlace", 943, 1600, 30), "", FInter, 18, Secundario);
+        string flechas = FInter.HasCharacter('←', true, true) && FInter.HasCharacter('→', true, true) ? "← →" : "A  D";
+        LineaInferior(panel, flechas + "  SELECCIONAR      ENTER  CONFIRMAR");
+        panel.gameObject.SetActive(false);
+        return root;
+    }
+
+    // Borde de 1 px con cuatro líneas de color sólido (el sprite del panel tiene alfa bajo y en espacio lineal no se
+    // puede aclarar para el estado seleccionado).
+    static Image[] Marco(RectTransform r, Color c)
+    {
+        var lados = new Image[4];
+        var marco = Estirar(r, "Marco");
+        for (int i = 0; i < 4; i++)
+        {
+            var l = Nodo(marco, "Lado" + i);
+            bool horizontal = i < 2;
+            l.anchorMin = horizontal ? new Vector2(0, i) : new Vector2(i - 2, 0);
+            l.anchorMax = horizontal ? new Vector2(1, i) : new Vector2(i - 2, 1);
+            l.pivot = horizontal ? new Vector2(0.5f, i) : new Vector2(i - 2, 0.5f);
+            l.anchoredPosition = Vector2.zero;
+            l.sizeDelta = horizontal ? new Vector2(0, 1) : new Vector2(1, 0);
+            lados[i] = Img(l, null, c);
+        }
+        return lados;
+    }
+
     static DialogoConfirmacion CrearDialogo(Transform padre)
     {
         var raiz = Estirar(padre, "Dialogo");
@@ -535,12 +614,12 @@ public static class AfterLightUIBuilder
         finally { PrefabUtility.UnloadPrefabContents(root); }
     }
 
-    static void MontarCentroHades(GameObject jugadorPrefab, GameObject hud, GameObject pausa, GameObject fin)
+    static void MontarCentroHades(GameObject jugadorPrefab, GameObject hud, GameObject pausa, GameObject fin, GameObject mejoras)
     {
         var abierta = SceneManager.GetSceneByPath(MapScene);
         bool estaba = abierta.IsValid() && abierta.isLoaded;
         var escena = estaba ? abierta : EditorSceneManager.OpenScene(MapScene, OpenSceneMode.Additive);
-        var nombres = new[] { "Jugador", "CamaraJuego", "HUD", "Pausa", "FinPartida", "EventSystem" };
+        var nombres = new[] { "Jugador", "CamaraJuego", "HUD", "Pausa", "FinPartida", "PantallaMejoras", "EventSystem" };
         foreach (var r in escena.GetRootGameObjects()) if (nombres.Contains(r.name)) Object.DestroyImmediate(r);
 
         var inicio = escena.GetRootGameObjects().SelectMany(r => r.GetComponentsInChildren<Transform>(true)).FirstOrDefault(x => x.name == "PlayerStart");
@@ -556,7 +635,7 @@ public static class AfterLightUIBuilder
         var seg = cam.GetComponent<CamaraSeguimiento>(); seg.Objetivo = jugador.transform;
         cam.transform.position = jugador.transform.position + seg.Desplazamiento;
 
-        foreach (var p in new[] { hud, pausa, fin }) { var i = (GameObject)PrefabUtility.InstantiatePrefab(p, escena); i.name = p.name; }
+        foreach (var p in new[] { hud, pausa, fin, mejoras }) { var i = (GameObject)PrefabUtility.InstantiatePrefab(p, escena); i.name = p.name; }
         var es = new GameObject("EventSystem", typeof(EventSystem), typeof(InputSystemUIInputModule));
         SceneManager.MoveGameObjectToScene(es, escena);
 

@@ -22,6 +22,10 @@ namespace AfterLight
         public int Ammo => _ammo;
         public bool IsReloading => _reloadEndTime > 0f;
         public float LastShotTime { get; private set; } = float.NegativeInfinity;
+        // 0 a 1 durante la recarga (para la barra del aviso); 0 si no recarga.
+        public float ReloadProgress => IsReloading ? Mathf.Clamp01(1f - (_reloadEndTime - Time.time) / ReloadTime) : 0f;
+        // Se intentó disparar sin balas o recargando (el HUD lo señala).
+        public event System.Action DryFire;
 
         private int _ammo;
         private float _nextShotTime;
@@ -61,7 +65,12 @@ namespace AfterLight
 
         public void TryShoot()
         {
-            if (IsReloading || _ammo <= 0 || Time.time < _nextShotTime) return;
+            if (IsReloading || _ammo <= 0)
+            {
+                if (Time.time >= _nextShotTime) { _nextShotTime = Time.time + 1f / FireRate; DryFire?.Invoke(); }
+                return;
+            }
+            if (Time.time < _nextShotTime) return;
             _nextShotTime = Time.time + 1f / FireRate;
             LastShotTime = Time.time;
 

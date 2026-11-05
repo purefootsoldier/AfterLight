@@ -69,6 +69,8 @@ namespace AfterLight
             if (Enlace) Enlace.alpha = 0f;
             PrepararInteraccion();
             if (Interaccion) Interaccion.SetActive(false);
+            // Viñeta de daño, oscuridad por batería, avisos de recarga e indicadores de generadores.
+            if (GetComponent<RetroalimentacionHUD>() == null) gameObject.AddComponent<RetroalimentacionHUD>();
         }
 
         private void Start() => AplicarValoresDePrueba();

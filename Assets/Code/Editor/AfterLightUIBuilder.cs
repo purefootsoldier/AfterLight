@@ -344,12 +344,15 @@ public static class AfterLightUIBuilder
         var mira = Nodo(t, "Mira"); mira.anchorMin = mira.anchorMax = mira.pivot = new Vector2(0.5f, 0.5f); mira.sizeDelta = new Vector2(48, 48);
         Img(mira, SMira, Blanco); h.Mira = mira;
 
-        // Interacción (sin generadores todavía: oculta)
+        // Interacción con un generador: «E Mantén para reparar» y el avance (la muestra InteraccionGenerador)
         var inter = Arriba(t, "Interaccion", 794, 792, 320, 44);
         var tecla = Arriba(inter, "Tecla", 0, 0, 40, 40); Img(tecla, SSolido, Hex(0xB52D3A, 0.33f), true);
         Txt(Estirar(tecla, "E"), "E", FKelly, 24, Blanco);
-        Txt(Arriba(inter, "Texto", 58, 4, 260, 30), "Mantén para reparar", FKelly, 24, Blanco, TextAlignmentOptions.Left);
-        Img(Arriba(inter, "Barra", 56, 40, 260, 3), null, FondoBarra);
+        h.InteraccionTexto = Txt(Arriba(inter, "Texto", 58, 4, 260, 30), "Mantén para reparar", FKelly, 24, Blanco, TextAlignmentOptions.Left);
+        var barraInter = Arriba(inter, "Barra", 56, 40, 260, 3); Img(barraInter, null, FondoBarra);
+        var rellenoInter = Nodo(barraInter, "Relleno"); rellenoInter.anchorMin = rellenoInter.anchorMax = rellenoInter.pivot = new Vector2(0, 0.5f);
+        rellenoInter.anchoredPosition = Vector2.zero; rellenoInter.sizeDelta = new Vector2(0, 3); Img(rellenoInter, null, HUD.Rosa);
+        h.Interaccion = inter.gameObject; h.InteraccionRelleno = rellenoInter; h.InteraccionAncho = 260;
         inter.gameObject.SetActive(false);
 
         // Munición y aviso de recarga

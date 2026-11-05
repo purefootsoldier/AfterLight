@@ -6,11 +6,11 @@ using UnityEngine.UI;
 
 namespace AfterLight
 {
-    public enum EstadoGenerador { Operativo, Reparando, Averiado }
+    public enum EstadoGenerador { Operativo, Reparando, Averiado, Destruido }
 
-    // HUD de la partida (GDD: Interfaz Visual > HUD). La munición, la recarga y la mira usan datos reales del jugador.
-    // Vida, batería, generadores, reloj del Ascendido, nivel, cristales, racha y potenciadores todavía no tienen
-    // sistema: muestran los «Valores de prueba» del Inspector (los del diseño) hasta que esos sistemas llamen a Set*.
+    // HUD de la partida (GDD: Interfaz Visual > HUD). Munición, recarga y mira los lee del jugador; vida, batería,
+    // generadores, nivel, cristales, racha e indicación de reparar los envían sus sistemas con Set*/Mostrar*.
+    // El reloj del Ascendido y los potenciadores todavía no tienen sistema: muestran los «Valores de prueba» del Inspector.
     public class HUD : MonoBehaviour
     {
         [Serializable]
@@ -21,6 +21,8 @@ namespace AfterLight
             public RectTransform Barra;
             public Image BarraImagen;
             public float AnchoBarra = 214f;
+            [Tooltip("Marco rojo de la fila mientras el generador está bajo ataque. Vacío = se crea al empezar")]
+            public Image[] Marco = new Image[0];
         }
 
         [Header("Referencias")]
@@ -36,6 +38,8 @@ namespace AfterLight
         public GameObject AvisoRecarga; public TMP_Text AvisoTexto;
         public RectTransform Mira;
         public CanvasGroup Enlace; public TMP_Text EnlaceTexto;
+        [Tooltip("Indicación «E Mantén para reparar» con su barra. Vacío = se busca el hijo «Interaccion»")]
+        public GameObject Interaccion; public TMP_Text InteraccionTexto; public RectTransform InteraccionRelleno; public float InteraccionAncho = 260f;
 
         [Header("Valores de prueba (hasta que existan esos sistemas)")]
         public int VidaActual = 78; public int VidaMaxima = 100;
@@ -63,6 +67,8 @@ namespace AfterLight
             Actual = this;
             if (Combate == null) Combate = FindAnyObjectByType<PlayerCombat>();
             if (Enlace) Enlace.alpha = 0f;
+            PrepararInteraccion();
+            if (Interaccion) Interaccion.SetActive(false);
         }
 
         private void Start() => AplicarValoresDePrueba();
@@ -103,15 +109,91 @@ namespace AfterLight
 
         public void SetGenerador(int indice, string nombre, EstadoGenerador estado, int porcentaje)
         {
-            if (Generadores == null || indice >= Generadores.Length) return;
+            if (Generadores == null || indice < 0 || indice >= Generadores.Length) return;
             var g = Generadores[indice];
             Color c = estado == EstadoGenerador.Operativo ? Verde : estado == EstadoGenerador.Reparando ? Rosa : Rojo;
             if (g.Nombre) g.Nombre.text = nombre;
-            if (g.Estado) { g.Estado.text = estado == EstadoGenerador.Operativo ? "OPERATIVO" : estado == EstadoGenerador.Reparando ? "REPARANDO" : "AVERIADO"; g.Estado.color = c; }
+            if (g.Estado)
+            {
+                g.Estado.text = estado == EstadoGenerador.Operativo ? "OPERATIVO" : estado == EstadoGenerador.Reparando ? "REPARANDO"
+                              : estado == EstadoGenerador.Destruido ? "DESTRUIDO" : "AVERIADO";
+                g.Estado.color = c;
+            }
             if (g.Porcentaje) g.Porcentaje.text = $"{porcentaje}%";
             if (g.Rayo) g.Rayo.color = estado == EstadoGenerador.Reparando ? Blanco : c;
             if (g.Barra) g.Barra.sizeDelta = new Vector2(g.AnchoBarra * Mathf.Clamp01(porcentaje / 100f), g.Barra.sizeDelta.y);
             if (g.BarraImagen) g.BarraImagen.color = estado == EstadoGenerador.Reparando ? Rosa : Blanco;
+        }
+
+        // GDD: bajo ataque, texto y rayo rojos y la fila con marco rojo.
+        public void SetGeneradorBajoAtaque(int indice, bool bajoAtaque)
+        {
+            if (Generadores == null || indice < 0 || indice >= Generadores.Length) return;
+            var g = Generadores[indice];
+            if ((g.Marco == null || g.Marco.Length == 0) && bajoAtaque && g.Nombre != null)
+                g.Marco = CrearMarco((RectTransform)g.Nombre.rectTransform.parent, Rojo);
+            foreach (var l in g.Marco) if (l) l.enabled = bajoAtaque;
+            if (!bajoAtaque) return;
+            if (g.Estado) { g.Estado.text = "BAJO ATAQUE"; g.Estado.color = Rojo; }
+            if (g.Rayo) g.Rayo.color = Rojo;
+        }
+
+        // Batería vacía: cuenta atrás del margen antes de la derrota «Sin luz». Recargando: en verde.
+        public void SetBateriaEstado(bool recargando, float segundosSinCarga)
+        {
+            if (!BateriaValor) return;
+            if (segundosSinCarga >= 0f) { BateriaValor.text = $"0%  ·  {segundosSinCarga:0.0} s"; BateriaValor.color = Rojo; }
+            else if (recargando) BateriaValor.color = Verde;
+        }
+
+        public void MostrarInteraccion(string texto, float progreso)
+        {
+            if (!Interaccion) return;
+            if (!Interaccion.activeSelf) Interaccion.SetActive(true);
+            if (InteraccionTexto) InteraccionTexto.text = texto;
+            if (InteraccionRelleno) InteraccionRelleno.sizeDelta = new Vector2(InteraccionAncho * Mathf.Clamp01(progreso), InteraccionRelleno.sizeDelta.y);
+        }
+
+        public void OcultarInteraccion()
+        {
+            if (Interaccion && Interaccion.activeSelf) Interaccion.SetActive(false);
+        }
+
+        // El HUD montado antes de que existiera la reparación tiene la indicación sin referencias ni relleno en la barra.
+        private void PrepararInteraccion()
+        {
+            if (Interaccion == null) { var t = transform.Find("Interaccion"); if (t != null) Interaccion = t.gameObject; }
+            if (Interaccion == null) return;
+            if (InteraccionTexto == null) { var t = Interaccion.transform.Find("Texto"); if (t != null) InteraccionTexto = t.GetComponent<TMP_Text>(); }
+            if (InteraccionRelleno == null)
+            {
+                var barra = Interaccion.transform.Find("Barra") as RectTransform;
+                if (barra == null) return;
+                var r = new GameObject("Relleno", typeof(RectTransform), typeof(Image)).GetComponent<RectTransform>();
+                r.SetParent(barra, false);
+                r.anchorMin = r.anchorMax = r.pivot = new Vector2(0f, 0.5f);
+                r.anchoredPosition = Vector2.zero; r.sizeDelta = new Vector2(0f, barra.sizeDelta.y);
+                var img = r.GetComponent<Image>(); img.color = Rosa; img.raycastTarget = false;
+                InteraccionRelleno = r; InteraccionAncho = barra.sizeDelta.x;
+            }
+        }
+
+        private static Image[] CrearMarco(RectTransform fila, Color c)
+        {
+            var lados = new Image[4];
+            for (int i = 0; i < 4; i++)
+            {
+                var l = new GameObject("Marco" + i, typeof(RectTransform), typeof(Image)).GetComponent<RectTransform>();
+                l.SetParent(fila, false);
+                bool horizontal = i < 2;
+                l.anchorMin = horizontal ? new Vector2(0, i) : new Vector2(i - 2, 0);
+                l.anchorMax = horizontal ? new Vector2(1, i) : new Vector2(i - 2, 1);
+                l.pivot = horizontal ? new Vector2(0.5f, i) : new Vector2(i - 2, 0.5f);
+                l.anchoredPosition = Vector2.zero; l.sizeDelta = horizontal ? new Vector2(0, 1.5f) : new Vector2(1.5f, 0);
+                var img = l.GetComponent<Image>(); img.color = c; img.raycastTarget = false;
+                lados[i] = img;
+            }
+            return lados;
         }
 
         public void SetReloj(float segundosRestantes, float segundosTotales)

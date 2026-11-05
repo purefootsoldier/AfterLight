@@ -5,6 +5,7 @@ using UnityEngine.AI;
 namespace AfterLight
 {
     // Aparición provisional de Cáscaras para probar el combate mientras no exista el director de tickets del GDD.
+    // Una parte va directa contra un generador operativo (ProporcionContraGeneradores); el resto, a por el soldado.
     // Mantiene hasta MaxAlive vivas, sacando una cada Interval segundos. Usa los SpawnPoints que estén lejos del
     // jugador; sin puntos, elige un sitio del NavMesh a entre MinDistance y MaxDistance de él. Se detiene con la pausa
     // porque cuenta con Time.time.
@@ -21,6 +22,8 @@ namespace AfterLight
         public float MaxDistance = 22f;
         [Tooltip("Las que aparecen van a buscar al jugador aunque no lo vean (Cascara.Acechar)")]
         public bool HuntPlayer = true;
+        [Tooltip("Parte de las que aparecen que van contra el generador operativo más cercano (si hay alguno)")]
+        [Range(0f, 1f)] public float ProporcionContraGeneradores = 0.35f;
 
         public int Spawned { get; private set; }
         public int Alive => _vivas.Count;
@@ -55,6 +58,11 @@ namespace AfterLight
             c.name = $"{Prefab.name}_{Spawned:00}";
             if (_jugador != null) c.AsignarObjetivo(_jugador);
             c.Acechar = HuntPlayer;
+            if (Random.value < ProporcionContraGeneradores)
+            {
+                var generador = Generador.MasCercanoOperativo(punto);
+                if (generador != null) c.AtacarGenerador(generador);
+            }
             _vivas.Add(c);
             Spawned++;
         }

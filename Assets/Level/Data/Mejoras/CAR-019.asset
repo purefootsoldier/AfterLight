@@ -20,4 +20,4 @@ MonoBehaviour:
   ValorPorNivel: 2
   NivelMaximo: 5
   Efecto: "{0} puntos/s de reparaci\xF3n"
-  Disponible: 0
+  Disponible: 1

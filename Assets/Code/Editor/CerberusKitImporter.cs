@@ -13,7 +13,7 @@ using Object = UnityEngine.Object;
 // - Hijos TRG_*: conservan su GameObject, pierden la malla y reciben un BoxCollider en modo trigger.
 // - Hijos FX_Luz_Emergencia*: reciben una luz puntual roja de poco alcance (regla R5 del plano: solo marcan las esquinas del anillo).
 // - Menú AfterLight > Crear prefabs: un prefab por modelo en la carpeta Prefabs; el generador
-//   recibe el componente GeneratorVisuals si el script está en el proyecto.
+//   recibe los componentes GeneratorVisuals y Generador si los scripts están en el proyecto.
 public class CerberusKitImporter : AssetPostprocessor
 {
     static readonly string[] ModelPrefixes = { "SM_CRB_", "SM_LAB_", "SM_CRY_", "SM_GEN_" };
@@ -116,6 +116,9 @@ public class CerberusKitImporter : AssetPostprocessor
                     var visuals = instance.AddComponent(visualsType);
                     visualsType.GetMethod("AutoAssign")?.Invoke(visuals, null);
                 }
+                // Lógica del generador (reparación, integridad, recarga): ver GeneradoresSetup.
+                var generadorType = AppDomain.CurrentDomain.GetAssemblies().Select(a => a.GetType("AfterLight.Generador")).FirstOrDefault(t => t != null);
+                if (prefix == "SM_GEN_" && generadorType != null && instance.GetComponent(generadorType) == null) instance.AddComponent(generadorType);
                 PrefabUtility.SaveAsPrefabAsset(instance, $"{folder}/{model.name}.prefab");
                 Object.DestroyImmediate(instance);
                 created++;

@@ -6,7 +6,8 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 
 // Monta el soldado CERBERUS animado (menú AfterLight > Montar soldado, o en modo batch con
-// -executeMethod CerberusSoldierSetup.Run). Se puede repetir: rehace todo lo que crea.
+// -executeMethod CerberusSoldierSetup.Run). Solo para el primer montaje: con el prefab Jugador ya creado queda
+// deshabilitado, y las tomas nuevas se cargan con AfterLight > Actualizar tomas del soldado.
 // - FBX de Assets/Art/Models/Soldier (exportados con Tools/Blender/exportar_soldado_unity.py): rig Generic,
 //   escala 0.42923 (el soldado mide 1.85 m), una toma por archivo; materiales remapeados al del soldado y al del arma.
 // - Cerberus_Soldier.controller: capa base quieto/caminar/correr por Speed; capa "Arriba" (torso y arma, máscara Cerberus_Arriba)
@@ -38,9 +39,22 @@ public static class CerberusSoldierSetup
         (Dir + "Cerberus_Soldier@Reload.fbx", "Reload_Rifle", false),
     };
 
+    // Montar soldado es para el primer montaje: rehace el controller (GUID nuevo), el prefab del soldado y el Character de
+    // SampleScene. Desde que existe el prefab Jugador (AfterLight > Construir interfaz y partida), el soldado vive dentro de él
+    // y SampleScene tiene una instancia: borrar ese hijo falla y rehacer el prefab rompería los overrides del Jugador.
+    // Entonces el menú queda deshabilitado; para nuevas tomas de Blender se usa Actualizar tomas del soldado.
+    [MenuItem("AfterLight/Montar soldado", true)]
+    static bool PuedeMontar() => !File.Exists(PlayerPrefabPath);
+
     [MenuItem("AfterLight/Montar soldado")]
     public static void Run()
     {
+        if (!PuedeMontar())
+        {
+            Debug.LogError("[Soldado] Ya está montado dentro del prefab Jugador; Montar soldado lo rompería. " +
+                           "Para cargar tomas nuevas exportadas desde Blender usa AfterLight > Actualizar tomas del soldado.");
+            return;
+        }
         foreach (var t in Takes) ConfigureModel(t.file, t.clip, t.loop, t.file == ModelPath);
         var clips = Takes.ToDictionary(t => t.clip, t => AssetDatabase.LoadAllAssetsAtPath(t.file).OfType<AnimationClip>().First(c => c.name == t.clip));
         var model = AssetDatabase.LoadAssetAtPath<GameObject>(ModelPath);
@@ -50,6 +64,34 @@ public static class CerberusSoldierSetup
         SetupScene(prefab, clips["Shoot_Rifle"]);
         AssetDatabase.SaveAssets();
         Debug.Log("[Soldado] montado");
+    }
+
+    // Tras reexportar las tomas desde Blender: reimporta cada FBX con su clip (nombre, bucle y duración nueva) sin rehacer
+    // el controller, el prefab ni la escena, así no se pierden referencias del Jugador. Los clips conservan su nombre,
+    // y con él su identificador dentro del FBX, de modo que el blend tree y la capa del torso los siguen encontrando.
+    [MenuItem("AfterLight/Actualizar tomas del soldado")]
+    public static void ActualizarTomas()
+    {
+        foreach (var t in Takes) ConfigureModel(t.file, t.clip, t.loop, t.file == ModelPath);
+        var clips = Takes.ToDictionary(t => t.clip, t => AssetDatabase.LoadAllAssetsAtPath(t.file).OfType<AnimationClip>().First(c => c.name == t.clip));
+        var ctrl = AssetDatabase.LoadAssetAtPath<AnimatorController>(ControllerPath);
+        ConfigureBaseLayer(ctrl, clips);
+        MeasureNeutralHips(clips["Shoot_Rifle"]);
+        AssetDatabase.SaveAssets();
+        int faltan = 0;
+        foreach (var layer in ctrl.layers)
+            foreach (var st in layer.stateMachine.states)
+            {
+                if (st.state.motion is BlendTree bt) { foreach (var ch in bt.children) if (ch.motion == null) faltan++; }
+                else if (st.state.name != "Vacio" && st.state.motion == null) faltan++;
+            }
+        foreach (var t in Takes)
+        {
+            var c = AssetDatabase.LoadAllAssetsAtPath(t.file).OfType<AnimationClip>().First(x => x.name == t.clip);
+            Debug.Log($"[Soldado] {t.clip}: {c.length:F2} s, bucle {c.isLooping}");
+        }
+        if (faltan > 0) Debug.LogError($"[Soldado] el controller perdió {faltan} clips: usa AfterLight > Montar soldado");
+        else Debug.Log("[Soldado] tomas actualizadas; el controller conserva todos sus clips");
     }
 
     static Transform Find(Transform root, string name) =>
@@ -103,15 +145,6 @@ public static class CerberusSoldierSetup
         ctrl.AddParameter("Disparando", AnimatorControllerParameterType.Bool);
         ctrl.AddParameter("Recargar", AnimatorControllerParameterType.Trigger);
 
-        // Capa base: quieto <-> correr
-        var loco = ctrl.CreateBlendTreeInController("Locomocion", out BlendTree tree, 0);
-        tree.blendParameter = "Speed";
-        tree.useAutomaticThresholds = false;
-        tree.AddChild(clips["Idle_Aim"], 0f);
-        tree.AddChild(clips["Walk_Rifle"], WalkSpeed);
-        tree.AddChild(clips["Run_Rifle_v2"], RunSpeed);
-        ctrl.layers[0].stateMachine.defaultState = loco;
-
         // Capa del torso
         ctrl.AddLayer("Arriba");
         var layers = ctrl.layers;
@@ -133,8 +166,78 @@ public static class CerberusSoldierSetup
         t = sm.AddAnyStateTransition(reload); t.hasExitTime = false; t.duration = 0.1f; t.canTransitionToSelf = false;
         t.AddCondition(AnimatorConditionMode.If, 0, "Recargar");
         t = reload.AddTransition(empty); t.hasExitTime = true; t.exitTime = 0.95f; t.duration = 0.1f;
-        EditorUtility.SetDirty(ctrl);
+        ConfigureBaseLayer(ctrl, clips);
         return ctrl;
+    }
+
+    // Capa base y velocidades (se puede aplicar sobre el controller existente: no cambia su GUID).
+    // - Quieto es un estado aparte. Dentro de un blend tree Unity iguala la duración de los clips: con el quieto de 5 s
+    //   junto al caminar de 1.07 s, al arrancar, frenar o ir despacio con el mando la marcha iba al 35-50 % y los pies patinaban.
+    // - Locomocion = caminar (1.4 m/s) y correr (5 m/s) por Speed. SoldierAnimator mueve VelLocomocion: por debajo de
+    //   1.4 m/s frena el ciclo en proporción, y negativo reproduce la marcha al revés (caminar hacia atrás).
+    // - VelDisparo acelera el retroceso cuando la cadencia supera los 3 disparos/s para los que se hizo el clip.
+    static void ConfigureBaseLayer(AnimatorController ctrl, System.Collections.Generic.Dictionary<string, AnimationClip> clips)
+    {
+        void Param(string name, float value)
+        {
+            if (ctrl.parameters.Any(p => p.name == name)) return;
+            ctrl.AddParameter(new AnimatorControllerParameter { name = name, type = AnimatorControllerParameterType.Float, defaultFloat = value });
+        }
+        Param("VelLocomocion", 1f);
+        Param("VelDisparo", 1f);
+
+        var sm = ctrl.layers[0].stateMachine;
+        foreach (var cs in sm.states.ToArray())
+        {
+            var bt = cs.state.motion as BlendTree;
+            sm.RemoveState(cs.state);
+            if (bt != null && AssetDatabase.IsSubAsset(bt)) { AssetDatabase.RemoveObjectFromAsset(bt); Object.DestroyImmediate(bt); }
+        }
+        var idle = sm.AddState("Quieto", new Vector3(260f, 0f, 0f));
+        idle.motion = clips["Idle_Aim"];
+        var tree = new BlendTree { name = "Locomocion", blendParameter = "Speed", useAutomaticThresholds = false, hideFlags = HideFlags.HideInHierarchy };
+        AssetDatabase.AddObjectToAsset(tree, ctrl);
+        tree.AddChild(clips["Walk_Rifle"], WalkSpeed);
+        tree.AddChild(clips["Run_Rifle_v2"], RunSpeed);
+        var loco = sm.AddState("Locomocion", new Vector3(260f, 120f, 0f));
+        loco.motion = tree;
+        loco.speedParameter = "VelLocomocion"; loco.speedParameterActive = true;
+        sm.defaultState = idle;
+        var t = idle.AddTransition(loco); t.hasExitTime = false; t.duration = 0.15f;
+        t.AddCondition(AnimatorConditionMode.Greater, 0.15f, "Speed");
+        t = loco.AddTransition(idle); t.hasExitTime = false; t.duration = 0.2f;
+        t.AddCondition(AnimatorConditionMode.Less, 0.1f, "Speed");
+
+        var shoot = ctrl.layers[1].stateMachine.states.Select(s => s.state).FirstOrDefault(s => s.name == "Disparar");
+        if (shoot != null) { shoot.speedParameter = "VelDisparo"; shoot.speedParameterActive = true; }
+        EditorUtility.SetDirty(ctrl);
+    }
+
+    // Rotación local de Hips en la pose de tiro: SoldierAnimator la usa para dejar el torso estable al disparar o recargar
+    // caminando. Se mide en una copia del soldado fuera de las escenas abiertas y se guarda en el prefab Jugador.
+    const string PlayerPrefabPath = "Assets/Level/Prefabs/Jugador.prefab";
+    static void MeasureNeutralHips(AnimationClip shootClip)
+    {
+        var player = AssetDatabase.LoadAssetAtPath<GameObject>(PlayerPrefabPath);
+        if (player == null || player.GetComponent<AfterLight.SoldierAnimator>() == null) return;
+        var preview = EditorSceneManager.NewPreviewScene();
+        Quaternion hips;
+        try
+        {
+            var copy = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath), preview);
+            shootClip.SampleAnimation(copy, 0f);
+            hips = Find(copy.transform, "Hips").localRotation;
+        }
+        finally { EditorSceneManager.ClosePreviewScene(preview); }
+        var root = PrefabUtility.LoadPrefabContents(PlayerPrefabPath);
+        try
+        {
+            var sa = root.GetComponent<AfterLight.SoldierAnimator>();
+            sa.NeutralHips = hips; sa.NeutralHipsMeasured = true;
+            PrefabUtility.SaveAsPrefabAsset(root, PlayerPrefabPath);
+        }
+        finally { PrefabUtility.UnloadPrefabContents(root); }
+        Debug.Log($"[Soldado] caderas en la pose de tiro: {hips.eulerAngles}");
     }
 
     static GameObject BuildPrefab(GameObject model, AnimatorController ctrl, AnimationClip shootClip, AnimationClip idleClip, AnimationClip runClip)
@@ -181,7 +284,8 @@ public static class CerberusSoldierSetup
             g.localPosition = gripPose[i].pos;
             g.localRotation = gripPose[i].rot;
         }
-        var anim = go.GetComponent<Animator>() ?? go.AddComponent<Animator>();   // después del revert, que lo borraría
+        var anim = go.GetComponent<Animator>();   // después del revert, que lo borraría
+        if (anim == null) anim = go.AddComponent<Animator>();
         anim.runtimeAnimatorController = ctrl;
         anim.applyRootMotion = false;
         anim.cullingMode = AnimatorCullingMode.AlwaysAnimate;
@@ -224,7 +328,8 @@ public static class CerberusSoldierSetup
         if (light) { light.SetParent(boca, false); light.localPosition = new Vector3(0f, 0f, 0.05f); light.localRotation = Quaternion.identity; }
         if (weaponHolder) weaponHolder.gameObject.SetActive(false);   // arma estática anterior
 
-        var sa = character.GetComponent<AfterLight.SoldierAnimator>() ?? character.gameObject.AddComponent<AfterLight.SoldierAnimator>();
+        var sa = character.GetComponent<AfterLight.SoldierAnimator>();
+        if (sa == null) sa = character.gameObject.AddComponent<AfterLight.SoldierAnimator>();
         sa.Anim = soldier.GetComponent<Animator>();
         EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene);

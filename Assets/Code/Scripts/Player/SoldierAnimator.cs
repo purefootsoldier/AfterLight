@@ -10,19 +10,33 @@ namespace AfterLight
     // así que al mezclarse (arrancar, frenar, empezar a disparar corriendo) la mano izquierda se separaba del arma.
     // Después de la animación se clava con IK de 2 huesos a un agarre del arma (Agarre_Quieto / Agarre_Correr, hijos
     // de Arma_CERBERUS que crea CerberusSoldierSetup), mezclado como la animación. Durante la recarga se suelta.
+    //
+    // Piernas: solo hay animaciones hacia delante, y el soldado mira al cursor. Las caderas giran hacia donde camina
+    // (hasta MaxLegTurn) y, si va hacia atrás, la marcha se reproduce al revés; el torso se contragira y sigue apuntando.
+    // Torso: el disparo y la recarga están hechos sobre caderas quietas; sobre las de caminar el arma cabeceaba y se
+    // balanceaba, así que con la capa del torso activa la columna se coloca como si las caderas estuvieran neutras.
     [RequireComponent(typeof(CharacterController))]
     public class SoldierAnimator : MonoBehaviour
     {
         public Animator Anim;
         [Tooltip("Segundos que sigue en pose de tiro después del último disparo")] public float ShootHold = 0.4f;
-        [Tooltip("Velocidad a la que entra y sale la capa del torso")] public float UpperBlendSpeed = 20f;
+        [Tooltip("Velocidad a la que entra y sale la capa del torso al disparar")] public float UpperBlendSpeed = 14f;
+        [Tooltip("Velocidad a la que entra y sale la capa del torso al recargar (más suave: la recarga empieza bajando el arma)")]
+        public float ReloadBlendSpeed = 7f;
         [Tooltip("Velocidad (m/s) del clip de caminar en el blend tree")] public float WalkSpeed = 1.4f;
         [Tooltip("Velocidad (m/s) del clip de carrera en el blend tree")] public float RunSpeed = 5f;
         public bool LeftHandIK = true;
+        [Tooltip("Giro máximo (grados) de caderas y piernas hacia la dirección de marcha")] public float MaxLegTurn = 45f;
+        [Tooltip("Grados por segundo con que las piernas se orientan a la marcha")] public float LegTurnSpeed = 360f;
+        [Tooltip("Rotación local de Hips en la pose de tiro; la mide AfterLight > Actualizar tomas del soldado")]
+        public Quaternion NeutralHips = Quaternion.identity;
+        public bool NeutralHipsMeasured;
 
         private static readonly int SpeedId = Animator.StringToHash("Speed");
         private static readonly int ShootingId = Animator.StringToHash("Disparando");
         private static readonly int ReloadId = Animator.StringToHash("Recargar");
+        private static readonly int LocoSpeedId = Animator.StringToHash("VelLocomocion");
+        private static readonly int ShotSpeedId = Animator.StringToHash("VelDisparo");
         private static readonly int ShootStateId = Animator.StringToHash("Arriba.Disparar");
         private const int UpperLayer = 1;
         private float _lastShotSeen = float.NegativeInfinity;
@@ -30,9 +44,14 @@ namespace AfterLight
         private CharacterController _characterController;
         private PlayerCombat _combat;
         private bool _wasReloading;
+        private bool _wasReloadingLayer;   // la capa sigue saliendo de una recarga: se suelta con la velocidad suave
         private float _upperWeight;
         private float _ikWeight = 1f;
-        private Transform _upperArm, _lowerArm, _hand, _gripIdle, _gripRun;
+        private float _legTurn;
+        private bool _backwards;
+        private float _shootClipLength;
+        private bool _hasLocoSpeed, _hasShotSpeed;
+        private Transform _upperArm, _lowerArm, _hand, _gripIdle, _gripRun, _hips, _spine;
 
         private void Awake()
         {
@@ -40,6 +59,16 @@ namespace AfterLight
             _combat = GetComponent<PlayerCombat>();
             if (Anim == null) Anim = GetComponentInChildren<Animator>();
             FindBones();
+            if (Anim != null && Anim.runtimeAnimatorController != null)
+            {
+                foreach (var p in Anim.parameters)
+                {
+                    if (p.nameHash == LocoSpeedId) _hasLocoSpeed = true;
+                    if (p.nameHash == ShotSpeedId) _hasShotSpeed = true;
+                }
+                foreach (var c in Anim.runtimeAnimatorController.animationClips)
+                    if (c.name == "Shoot_Rifle") _shootClipLength = c.length;
+            }
         }
 
         public void FindBones()
@@ -54,6 +83,8 @@ namespace AfterLight
                     case "LeftHand": _hand = t; break;
                     case "Agarre_Quieto": _gripIdle = t; break;
                     case "Agarre_Correr": _gripRun = t; break;
+                    case "Hips": _hips = t; break;
+                    case "Spine": _spine = t; break;
                 }
             }
         }
@@ -80,23 +111,74 @@ namespace AfterLight
                 }
                 if (reloading && !_wasReloading) Anim.SetTrigger(ReloadId);
                 _wasReloading = reloading;
+                // El retroceso dura lo que el clip (hecho para 3 disparos/s); con más cadencia se acelera para terminar
+                // antes de la bala siguiente en vez de reiniciarse a medias.
+                if (_hasShotSpeed && _shootClipLength > 0f)
+                    Anim.SetFloat(ShotSpeedId, Mathf.Max(1f, _shootClipLength * _combat.FireRate));
             }
             Anim.SetBool(ShootingId, shooting);
 
             float target = shooting || reloading ? 1f : 0f;
-            _upperWeight = Mathf.MoveTowards(_upperWeight, target, UpperBlendSpeed * Time.deltaTime);
+            float blendSpeed = reloading || _wasReloadingLayer ? ReloadBlendSpeed : UpperBlendSpeed;
+            _upperWeight = Mathf.MoveTowards(_upperWeight, target, blendSpeed * Time.deltaTime);
+            if (reloading) _wasReloadingLayer = true;
+            else if (_upperWeight <= 0f || shooting) _wasReloadingLayer = false;
             if (Anim.layerCount > UpperLayer) Anim.SetLayerWeight(UpperLayer, _upperWeight);
 
             _ikWeight = Mathf.MoveTowards(_ikWeight, reloading ? 0f : 1f, 6f * Time.deltaTime);
+
+            UpdateLegs(velocity);
+        }
+
+        // Dirección de las piernas y sentido de la marcha. Hacia atrás (más de 100° respecto a donde mira; vuelve hacia
+        // delante por debajo de 85°) la caminata se reproduce al revés, con las piernas apuntando al lado contrario.
+        private void UpdateLegs(Vector3 velocity)
+        {
+            float turnTarget = 0f;
+            if (velocity.sqrMagnitude > 0.04f)
+            {
+                float angle = Vector3.SignedAngle(transform.forward, velocity, Vector3.up);
+                float abs = Mathf.Abs(angle);
+                if (_backwards ? abs < 85f : abs > 100f) _backwards = !_backwards;
+                float relative = _backwards ? angle - Mathf.Sign(angle) * 180f : angle;
+                turnTarget = Mathf.Clamp(relative, -MaxLegTurn, MaxLegTurn);
+            }
+            _legTurn = Mathf.MoveTowards(_legTurn, turnTarget, LegTurnSpeed * Time.deltaTime);
+
+            if (!_hasLocoSpeed) return;
+            // Por debajo de la velocidad de caminar el ciclo se frena en proporción, así los pies no patinan.
+            float speed = Anim.GetFloat(SpeedId);
+            float rate = speed < WalkSpeed ? Mathf.Max(speed / WalkSpeed, 0.25f) : 1f;
+            Anim.SetFloat(LocoSpeedId, _backwards ? -rate : rate);
         }
 
         private void LateUpdate()
         {
-            if (!LeftHandIK || Anim == null || Anim.runtimeAnimatorController == null) return;
+            if (Anim == null || Anim.runtimeAnimatorController == null) return;
+            OrientLegsAndSteadyTorso();
+            if (!LeftHandIK) return;
             // Peso de la carrera en el blend tree (quieto y caminar comparten agarre); con la capa del torso
             // (disparo) los brazos vuelven al agarre de quieto.
             float run = Mathf.Clamp01((Anim.GetFloat(SpeedId) - WalkSpeed) / (RunSpeed - WalkSpeed)) * (1f - _upperWeight);
             SolveLeftHand(run, _ikWeight);
+        }
+
+        // Gira caderas y piernas hacia la marcha sin mover el torso; con la capa del torso activa, además deja la columna
+        // como si las caderas estuvieran en la pose de tiro (sin cabeceo ni balanceo de la marcha).
+        private void OrientLegsAndSteadyTorso()
+        {
+            if (_hips == null || _spine == null) return;
+            bool turn = Mathf.Abs(_legTurn) > 0.01f;
+            bool steady = NeutralHipsMeasured && _upperWeight > 0f && _hips.parent != null;
+            if (!turn && !steady) return;
+            Quaternion spineWorld = _spine.rotation;
+            if (steady)
+            {
+                Quaternion neutral = _hips.parent.rotation * NeutralHips * _spine.localRotation;
+                spineWorld = Quaternion.Slerp(spineWorld, neutral, _upperWeight);
+            }
+            if (turn) _hips.rotation = Quaternion.AngleAxis(_legTurn, Vector3.up) * _hips.rotation;
+            _spine.rotation = spineWorld;
         }
 
         // runBlend: 0 = agarre de quieto/disparo, 1 = agarre de la carrera. weight: 0 = animación tal cual.

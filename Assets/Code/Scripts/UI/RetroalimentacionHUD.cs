@@ -7,7 +7,7 @@ namespace AfterLight
 {
     // Retroalimentación de la partida, por debajo del HUD (GDD: Interfaz Visual; pantalla «HUD en riesgo»).
     // - Daño: viñeta roja en los bordes que destella con cada golpe y sacudida breve de la cámara. Con la vida baja la
-    //   viñeta se queda tenue y «VIDA», su valor y su barra pasan a rojo.
+    //   viñeta se queda tenue y «VIDA», su valor y su barra pasan a rojo. Mientras regenera, barra y valor en rosa claro.
     // - Recarga: con poca munición el aviso «R RECARGAR» late; al recargar se llena una barra dentro del aviso; intentar
     //   disparar sin balas lo sacude y hace parpadear la munición.
     // - Batería: por debajo del 25 % la pantalla se va oscureciendo desde los bordes hacia el soldado; vacía queda casi
@@ -36,6 +36,7 @@ namespace AfterLight
         private HUD _hud;
         private PlayerCombat _combate;
         private Health _vida;
+        private PlayerHealth _vidaJugador;
         private BatterySystem _bateria;
         private CamaraSeguimiento _camara;
         private RectTransform _lienzo;
@@ -70,6 +71,7 @@ namespace AfterLight
             if (_combate != null)
             {
                 _vida = _combate.GetComponent<Health>();
+                _vidaJugador = _combate.GetComponent<PlayerHealth>();
                 _bateria = _combate.GetComponent<BatterySystem>();
                 _combate.DryFire += AlDispararSinBalas;
             }
@@ -192,9 +194,11 @@ namespace AfterLight
             float fondo = baja ? Mathf.Lerp(0.5f, 0.2f, fraccion / VidaBaja) * (0.85f + 0.15f * Mathf.Sin(Time.unscaledTime * 3f)) : 0f;
             SetAlfa(_vinetaDano, Mathf.Max(_destello, fondo));
 
+            // Regenerando: barra y valor en rosa claro (GDD: «en progreso»); la etiqueta sigue avisando si es baja.
+            bool regenera = _vidaJugador != null && _vidaJugador.Regenerando;
             if (_vidaEtiqueta) _vidaEtiqueta.color = baja ? HUD.Rojo : HUD.Gris;
-            if (_hud.VidaValor) _hud.VidaValor.color = baja ? HUD.Rojo : HUD.Blanco;
-            if (_vidaRelleno) _vidaRelleno.color = baja ? RojoInst : HUD.Blanco;
+            if (_hud.VidaValor) _hud.VidaValor.color = regenera ? HUD.Rosa : baja ? HUD.Rojo : HUD.Blanco;
+            if (_vidaRelleno) _vidaRelleno.color = regenera ? HUD.Rosa : baja ? RojoInst : HUD.Blanco;
         }
 
         private void ActualizarRecarga()

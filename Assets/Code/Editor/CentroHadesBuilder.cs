@@ -95,6 +95,25 @@ public static class CentroHadesBuilder
 
     static void AddPost(Vector2 v) { if (!posts.Any(p => (p - v).sqrMagnitude < 0.001f)) posts.Add(v); }
 
+    // Piso invisible solo de colisión (cara superior en y = 0). Las grietas de piso y la losa del foso son decorativas
+    // y no tienen colisión propia: sin esto el jugador cae al vacío.
+    static void SueloColision(float x, float z, float sx, float sz)
+    {
+        var go = new GameObject("Suelo_Colision");
+        go.transform.SetParent(Group("Pisos/Colision"), false);
+        go.transform.localPosition = new Vector3(x, 0f, z);
+        var box = go.AddComponent<BoxCollider>();
+        box.center = new Vector3(0f, -0.05f, 0f);
+        box.size = new Vector3(sx, 0.1f, sz);
+        GameObjectUtility.SetStaticEditorFlags(go, StaticEditorFlags.NavigationStatic);
+    }
+
+    static void Grieta(float x, float z)
+    {
+        Put("Pisos", "SM_CRY_Floor_Breach", x, 0, z);
+        SueloColision(x, z, 2f, 2f);
+    }
+
     static Dictionary<float, string> D(params object[] kv)
     {
         var d = new Dictionary<float, string>();
@@ -147,7 +166,7 @@ public static class CentroHadesBuilder
         for (int z = -23; z <= 23; z += 2)
         {
             if (Mathf.Abs(x) == 1 && Mathf.Abs(z) == 1) continue;           // la losa del foso sustituye estas celdas
-            if (breaches.Contains(new Vector2(x, z))) { Put("Pisos", "SM_CRY_Floor_Breach", x, 0, z); continue; }
+            if (breaches.Contains(new Vector2(x, z))) { Grieta(x, z); continue; }
             bool lab = (Mathf.Abs(x) > 12 && Mathf.Abs(z) < 12) || (x < -8 && z < -12) || (x < -8 && z > 12);
             Put("Pisos", lab ? "SM_LAB_Floor_5x5" : "SM_CRB_Floor_5x5", x, 0, z);
         }
@@ -276,6 +295,7 @@ public static class CentroHadesBuilder
         // Núcleo: arena del Ascendido.
         const string N = "Sectores/Nucleo";
         Put(N, "SM_CRY_Core_Pit", 0, 0, 0);
+        SueloColision(0, 0, 4f, 4f);                                          // losa del foso (el brocal impide entrar al pozo)
         Put(N, "SM_CRY_Core_Emitter_Ring", 0, 0, 0);
         foreach (var s in new[] { new Vector2(1, 1), new Vector2(-1, 1), new Vector2(1, -1), new Vector2(-1, -1) })
             Put(N, "SM_CRB_Column", s.x * 5, 0, s.y * 5);
@@ -362,7 +382,7 @@ public static class CentroHadesBuilder
         for (int z = -23; z <= 39; z += 2)
         {
             if (Mathf.Abs(x) < 24 && z < 24) continue;
-            if (breaches.Contains(new Vector2(x, z))) { Put("Pisos", "SM_CRY_Floor_Breach", x, 0, z); continue; }
+            if (breaches.Contains(new Vector2(x, z))) { Grieta(x, z); continue; }
             Put("Pisos", x < -24 && z < 24 ? "SM_LAB_Floor_5x5" : "SM_CRB_Floor_5x5", x, 0, z);
         }
 

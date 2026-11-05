@@ -22,13 +22,16 @@ namespace AfterLight
 
         private void Update()
         {
+            if (Juego.EntradaBloqueada) return;    // pausa o fin de partida
             // Camina por defecto; corre mientras se mantiene Sprint (Shift izquierdo / pulsar el stick).
-            playerController.Move(_moveAction.ReadValue<Vector2>(), _sprintAction != null && _sprintAction.IsPressed());
+            // Disparar corta la carrera: se apunta caminando, con el arma al hombro y el torso estable.
+            bool firing = _attackAction.IsPressed();
+            playerController.Move(_moveAction.ReadValue<Vector2>(), _sprintAction != null && _sprintAction.IsPressed() && !firing);
             if (Mouse.current != null) playerController.AimAt(Mouse.current.position.ReadValue());
 
             // Después de apuntar, para que la bala salga hacia donde está el cursor en este frame.
             if (_reloadAction.WasPressedThisFrame()) playerCombat.TryReload();
-            if (_attackAction.IsPressed()) playerCombat.TryShoot();
+            if (firing) playerCombat.TryShoot();
         }
     }
 }

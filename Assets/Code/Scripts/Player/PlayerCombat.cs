@@ -6,7 +6,10 @@ namespace AfterLight
     public class PlayerCombat : MonoBehaviour
     {
         public Projectile BulletPrefab;
-        public Transform Muzzle;
+        [Tooltip("Destello y luz: van en la boca del arma animada")] public Transform Muzzle;
+        [Tooltip("De dónde sale la bala: la boca en la pose de apuntar, fija respecto al jugador. Así la bala no depende de " +
+                 "cómo lleve el arma la animación (corriendo va cruzada). Vacío = sale de Muzzle")]
+        public Transform BulletOrigin;
         public VisualEffect MuzzleFlash;
         public Light MuzzleLight;
         [Tooltip("Propuesta")] public float FlashIntensity = 4f;
@@ -65,7 +68,7 @@ namespace AfterLight
             _ammo--;
             if (_ammo == 0) StartReload();
 
-            Projectile bullet = Instantiate(BulletPrefab, Muzzle.position, Quaternion.LookRotation(transform.forward));
+            Projectile bullet = Instantiate(BulletPrefab, SpawnPoint(), Quaternion.LookRotation(transform.forward));
             bullet.Launch(Damage, Range);
 
             if (MuzzleFlash != null) MuzzleFlash.Play();
@@ -75,6 +78,19 @@ namespace AfterLight
                 MuzzleLight.intensity = FlashIntensity;
                 MuzzleLight.enabled = true;
             }
+        }
+
+        // La boca queda por delante de la cápsula del jugador: pegado a una pared delgada o a una puerta puede quedar al otro
+        // lado, y la bala la atravesaría. Si entre el cuerpo y la boca hay algo, la bala sale desde el cuerpo y choca con ello.
+        private Vector3 SpawnPoint()
+        {
+            Vector3 origin = (BulletOrigin != null ? BulletOrigin : Muzzle).position;
+            Vector3 body = new Vector3(transform.position.x, origin.y, transform.position.z);
+            Vector3 toOrigin = origin - body;
+            float distance = toOrigin.magnitude;
+            if (distance > 1e-3f && Physics.Raycast(body, toOrigin / distance, distance, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                return body;
+            return origin;
         }
 
         public void TryReload()

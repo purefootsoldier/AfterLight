@@ -9,6 +9,11 @@ namespace AfterLight
         [Tooltip("Propuesta: velocidad al correr (manteniendo Sprint)")] public float MovementSpeed = 5f;
         [Tooltip("Propuesta: velocidad al caminar, la de por defecto. La animación de caminar está hecha para 1.4 m/s; con otro valor los pies patinan")]
         public float WalkSpeed = 1.4f;
+        [Tooltip("Ángulo máximo (grados) entre hacia donde mira el soldado y hacia donde se mueve para poder correr. " +
+                 "Con más ángulo camina aunque se mantenga Sprint: no se corre hacia atrás. 100 deja correr de lado")]
+        [Range(0f, 180f)] public float MaxSprintAngle = 100f;
+        [Tooltip("Grados por segundo con que el soldado gira hacia el cursor (0 = al instante). 1080 da media vuelta en 0.17 s")]
+        public float TurnSpeed = 1080f;
         public float Gravity = -20f;
 
         private CharacterController _characterController;
@@ -23,7 +28,11 @@ namespace AfterLight
 
         public void Move(Vector2 movementVector, bool sprint = false)
         {
-            Vector3 move = CameraRelative(movementVector) * (sprint ? MovementSpeed : WalkSpeed);
+            Vector3 direction = CameraRelative(movementVector);
+            // El soldado mira al cursor: si se mueve hacia atrás (o en diagonal hacia atrás) solo camina.
+            if (sprint && direction.sqrMagnitude > 1e-4f && Vector3.Angle(transform.forward, direction) > MaxSprintAngle)
+                sprint = false;
+            Vector3 move = direction * (sprint ? MovementSpeed : WalkSpeed);
             _verticalVelocity = _characterController.isGrounded ? -2f : _verticalVelocity + Gravity * Time.deltaTime;
             move.y = _verticalVelocity;
 
@@ -41,7 +50,8 @@ namespace AfterLight
             direction.y = 0f;
             if (direction.sqrMagnitude < 0.01f) return; 
 
-            transform.rotation = Quaternion.LookRotation(direction);
+            Quaternion target = Quaternion.LookRotation(direction);
+            transform.rotation = TurnSpeed > 0f ? Quaternion.RotateTowards(transform.rotation, target, TurnSpeed * Time.deltaTime) : target;
         }
 
         private Vector3 CameraRelative(Vector2 input)

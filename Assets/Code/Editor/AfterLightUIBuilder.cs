@@ -1,0 +1,567 @@
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using AfterLight;
+using TMPro;
+using UnityEditor;
+using UnityEditor.Events;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Events;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem.UI;
+using UnityEngine.Rendering.Universal;
+using UnityEngine.SceneManagement;
+using UnityEngine.TextCore.LowLevel;
+using UnityEngine.UI;
+
+// Construye la interfaz del GDD (05 - Arte y Audio / 04 - Interfaz Visual; pantallas en 06 - Experiencia / 02 - UI y Menús)
+// y monta la partida: menú principal → carga → Centro Hades con el soldado, HUD, pausa y fin de partida.
+// Menú AfterLight > Construir interfaz y partida. Se puede repetir: rehace prefabs y objetos que crea.
+// Medidas a 1920 × 1080, como el diseño. No guarda escenas que tengan cambios sin guardar.
+public static class AfterLightUIBuilder
+{
+    const string FontsDir = "Assets/Art/Fonts/", SpritesDir = "Assets/Art/UI/";
+    const string UiDir = "Assets/Level/UI/", ResDir = "Assets/Level/UI/Resources/UI/";
+    const string MenuScene = "Assets/Level/Scenes/MenuPrincipal.unity", MapScene = "Assets/Level/Scenes/CentroHades.unity";
+    const string TestScene = "Assets/Level/Scenes/SampleScene.unity", PlayerPrefab = "Assets/Level/Prefabs/Jugador.prefab";
+
+    static readonly Color Blanco = Hex(0xECEAE4), Secundario = Hex(0xC9C9C9), Gris = Hex(0x8A8A8A), RojoTexto = Hex(0xFF5964);
+    static readonly Color RojoInst = Hex(0xB52D3A), Linea = Hex(0x2E2E2E), FondoBarra = Hex(0x2A2A2A);
+    static Color Hex(int rgb, float a = 1f) => new Color(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f, a);
+
+    static TMP_FontAsset FKelly, FInter, FInterBold, FKdam;
+    static Sprite SLobo, SDestello, SMira, SGemaLlena, SGemaVacia, SRayo, SPanel, SSolido, SPildora, SHaz;
+
+    [MenuItem("AfterLight/Construir interfaz y partida")]
+    public static void Construir()
+    {
+        foreach (var path in new[] { MenuScene, MapScene, TestScene })
+        {
+            var s = SceneManager.GetSceneByPath(path);
+            if (s.IsValid() && s.isDirty) { Debug.LogError($"[Interfaz] {path} tiene cambios sin guardar. Guárdala y vuelve a construir."); return; }
+        }
+        if (AssetDatabase.FindAssets("t:TMP_Settings").Length == 0)
+        {
+            TMP_PackageResourceImporter.ImportResources(true, false, false);
+            Debug.LogWarning("[Interfaz] Importados los recursos esenciales de TextMeshPro. Vuelve a ejecutar AfterLight > Construir interfaz y partida.");
+            return;
+        }
+        Directory.CreateDirectory(UiDir); Directory.CreateDirectory(ResDir);
+        PrepararSprites();
+        PrepararFuentes();
+
+        // La escena del menú se crea vacía primero: con la escena temporal abierta Unity no deja crear otra.
+        if (!File.Exists(MenuScene))
+        {
+            var nueva = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive);
+            EditorSceneManager.SaveScene(nueva, MenuScene);
+            EditorSceneManager.CloseScene(nueva, true);
+        }
+
+        // Los prefabs se arman en una escena temporal para no ensuciar la escena abierta.
+        var activa = SceneManager.GetActiveScene();
+        var temporal = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive);
+        SceneManager.SetActiveScene(temporal);
+        try
+        {
+            Guardar(CrearPantallaCarga(), ResDir + "PantallaCarga.prefab");
+            var hud = Guardar(CrearHUD(), UiDir + "HUD.prefab");
+            var pausa = Guardar(CrearPausa(), UiDir + "Pausa.prefab");
+            var fin = Guardar(CrearFinPartida(), UiDir + "FinPartida.prefab");
+            var jugador = CrearPrefabJugador();
+            CrearMenuPrincipal();
+            MontarCentroHades(jugador, hud, pausa, fin);
+        }
+        finally
+        {
+            if (activa.IsValid() && activa.isLoaded) SceneManager.SetActiveScene(activa);
+            EditorSceneManager.CloseScene(temporal, true);
+        }
+        EditorBuildSettings.scenes = new[] { MenuScene, MapScene, TestScene }.Select(p => new EditorBuildSettingsScene(p, true)).ToArray();
+        AssetDatabase.SaveAssets();
+        Debug.Log("[Interfaz] Construida: menú principal, carga, HUD, pausa y fin de partida; Centro Hades montado con el jugador.");
+    }
+
+    // ---------------------------------------------------------------- recursos
+    static void PrepararSprites()
+    {
+        var bordes = new Dictionary<string, Vector4> { { "UI_Panel", new Vector4(6, 6, 6, 6) }, { "UI_Solido", new Vector4(4, 4, 4, 4) }, { "UI_Pildora", new Vector4(15, 0, 15, 0) } };
+        foreach (var path in Directory.GetFiles(SpritesDir, "*.png"))
+        {
+            var p = path.Replace('\\', '/');
+            var imp = (TextureImporter)AssetImporter.GetAtPath(p);
+            string n = Path.GetFileNameWithoutExtension(p);
+            imp.textureType = TextureImporterType.Sprite; imp.spriteImportMode = SpriteImportMode.Single;
+            imp.alphaIsTransparency = true; imp.mipmapEnabled = false; imp.textureCompression = TextureImporterCompression.Uncompressed;
+            imp.spriteBorder = bordes.TryGetValue(n, out var b) ? b : Vector4.zero;
+            imp.SaveAndReimport();
+        }
+        Sprite S(string n) => AssetDatabase.LoadAssetAtPath<Sprite>(SpritesDir + n + ".png");
+        SLobo = S("UI_Lobo"); SDestello = S("UI_Destello"); SMira = S("UI_Mira"); SGemaLlena = S("UI_Gema_Llena"); SGemaVacia = S("UI_Gema_Vacia");
+        SRayo = S("UI_Rayo"); SPanel = S("UI_Panel"); SSolido = S("UI_Solido"); SPildora = S("UI_Pildora"); SHaz = S("UI_Haz");
+    }
+
+    static void PrepararFuentes()
+    {
+        TMP_FontAsset F(string ttf, string nombre)
+        {
+            string path = FontsDir + nombre + ".asset";
+            var existente = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(path);
+            if (existente != null) return existente;
+            var font = AssetDatabase.LoadAssetAtPath<Font>(FontsDir + ttf);
+            var fa = TMP_FontAsset.CreateFontAsset(font, 90, 9, GlyphRenderMode.SDFAA, 1024, 1024, AtlasPopulationMode.Dynamic, true);
+            fa.name = nombre;
+            AssetDatabase.CreateAsset(fa, path);
+            fa.material.name = nombre + " Material"; AssetDatabase.AddObjectToAsset(fa.material, fa);
+            foreach (var tex in fa.atlasTextures) { tex.name = nombre + " Atlas"; AssetDatabase.AddObjectToAsset(tex, fa); }
+            EditorUtility.SetDirty(fa);
+            return fa;
+        }
+        FKelly = F("KellySlab-Regular.ttf", "KellySlab SDF"); FInter = F("Inter-Regular.ttf", "Inter SDF");
+        FInterBold = F("Inter-Bold.ttf", "Inter Bold SDF"); FKdam = F("KdamThmorPro-Regular.ttf", "KdamThmorPro SDF");
+        AssetDatabase.SaveAssets();
+    }
+
+    static GameObject Guardar(GameObject go, string path)
+    {
+        var prefab = PrefabUtility.SaveAsPrefabAsset(go, path);
+        Object.DestroyImmediate(go);
+        return prefab;
+    }
+
+    // ---------------------------------------------------------------- utilidades de interfaz
+    static GameObject Lienzo(string nombre, int orden)
+    {
+        var go = new GameObject(nombre, typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+        var c = go.GetComponent<Canvas>(); c.renderMode = RenderMode.ScreenSpaceOverlay; c.sortingOrder = orden;
+        var cs = go.GetComponent<CanvasScaler>(); cs.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        cs.referenceResolution = new Vector2(1920, 1080); cs.matchWidthOrHeight = 0.5f;
+        return go;
+    }
+
+    static RectTransform Nodo(Transform padre, string nombre)
+    {
+        var go = new GameObject(nombre, typeof(RectTransform));
+        go.transform.SetParent(padre, false);
+        return (RectTransform)go.transform;
+    }
+
+    static RectTransform Estirar(Transform padre, string nombre)
+    {
+        var r = Nodo(padre, nombre); r.anchorMin = Vector2.zero; r.anchorMax = Vector2.one; r.offsetMin = r.offsetMax = Vector2.zero; return r;
+    }
+
+    // Esquina superior izquierda en coordenadas del diseño (1920 × 1080, y hacia abajo)
+    static RectTransform Arriba(Transform padre, string nombre, float x, float y, float w, float h)
+    {
+        var r = Nodo(padre, nombre); r.anchorMin = r.anchorMax = r.pivot = new Vector2(0, 1);
+        r.anchoredPosition = new Vector2(x, -y); r.sizeDelta = new Vector2(w, h); return r;
+    }
+
+    // Centrado en x (desplazado dx) con el centro vertical en y del diseño
+    static RectTransform Centro(Transform padre, string nombre, float y, float w, float h, float dx = 0)
+    {
+        var r = Nodo(padre, nombre); r.anchorMin = r.anchorMax = new Vector2(0.5f, 1); r.pivot = new Vector2(0.5f, 0.5f);
+        r.anchoredPosition = new Vector2(dx, -y); r.sizeDelta = new Vector2(w, h); return r;
+    }
+
+    static Image Img(RectTransform r, Sprite s, Color c, bool cortada = false)
+    {
+        var i = r.gameObject.AddComponent<Image>(); i.sprite = s; i.color = c; i.raycastTarget = false;
+        if (cortada) i.type = Image.Type.Sliced;
+        return i;
+    }
+
+    static TextMeshProUGUI Txt(RectTransform r, string texto, TMP_FontAsset f, float tam, Color c, TextAlignmentOptions al = TextAlignmentOptions.Center, float espaciado = 0)
+    {
+        var t = r.gameObject.AddComponent<TextMeshProUGUI>();
+        t.font = f; t.fontSize = tam; t.color = c; t.alignment = al; t.characterSpacing = espaciado;
+        t.textWrappingMode = TextWrappingModes.NoWrap; t.overflowMode = TextOverflowModes.Overflow; t.raycastTarget = false;
+        t.text = texto;
+        return t;
+    }
+
+    static TextMeshProUGUI Titulo(Transform p, string nombre, string texto, float y, float tam)
+    {
+        var t = Txt(Centro(p, nombre, y, 1760, tam * 1.2f), texto, FKelly, tam, Blanco, TextAlignmentOptions.Center, 6);
+        t.enableAutoSizing = true; t.fontSizeMax = tam; t.fontSizeMin = tam * 0.5f;
+        return t;
+    }
+
+    static void LineaInferior(Transform p, string ayuda)
+    {
+        var l = Nodo(p, "LineaInferior"); l.anchorMin = new Vector2(0, 1); l.anchorMax = new Vector2(1, 1); l.pivot = new Vector2(0.5f, 0.5f);
+        l.anchoredPosition = new Vector2(0, -1040); l.sizeDelta = new Vector2(0, 1); Img(l, null, Hex(0x3A3A3A));
+        if (ayuda != null) Txt(Centro(p, "Ayuda", 1063, 1200, 20), ayuda, FInter, 14, Gris);
+    }
+
+    static void Separador(Transform p, float y) => Img(Centro(p, "Separador", y, 528, 1), null, Linea);
+
+    // Opción de menú con sus dos estados (ver OpcionMenu). Los destellos y guiones se colocan según el ancho del texto.
+    static OpcionMenu Opcion(Transform padre, ListaOpciones lista, string texto, float y, bool habilitada = true)
+    {
+        var fila = Centro(padre, "Opcion_" + texto, y, 760, 56);
+        var hit = Img(fila, null, new Color(0, 0, 0, 0)); hit.raycastTarget = true;
+        var et = Txt(Estirar(fila, "Texto"), texto, FInter, 22, Secundario);
+        float wN = et.GetPreferredValues(texto, 2000, 100).x;
+        et.font = FInterBold; et.fontSize = 26; float wS = et.GetPreferredValues(texto, 2000, 100).x;
+        et.font = FInter; et.fontSize = 22;
+        var o = fila.gameObject.AddComponent<OpcionMenu>();
+        o.Etiqueta = et; o.FuenteNormal = FInter; o.FuenteSeleccionada = FInterBold; o.Habilitada = habilitada;
+        RectTransform Pieza(string n, float x, float w, float h) { var r = Centro(fila, n, 28, w, h, x); r.anchorMin = r.anchorMax = new Vector2(0.5f, 0.5f); r.anchoredPosition = new Vector2(x, 0); return r; }
+        o.DestelloIzq = Img(Pieza("DestelloIzq", -(wS / 2 + 80), 90, 10), SDestello, Blanco);
+        o.DestelloDer = Img(Pieza("DestelloDer", wS / 2 + 80, 90, 10), SDestello, Blanco);
+        o.GuionIzq = Img(Pieza("GuionIzq", -(wN / 2 + 30), 28, 1.5f), null, Hex(0x5A5A5A));
+        o.GuionDer = Img(Pieza("GuionDer", wN / 2 + 30, 28, 1.5f), null, Hex(0x5A5A5A));
+        lista.Opciones.Add(o);
+        o.MostrarSeleccion(false);
+        return o;
+    }
+
+    static void AlElegir(OpcionMenu o, UnityAction accion) => UnityEventTools.AddPersistentListener(o.AlElegir, accion);
+
+    static TMP_Text[] Resumen(Transform p, float yValor, float[] xs, string[] etiquetas, string[] valores, int rojo = -1)
+    {
+        var campos = new TMP_Text[xs.Length];
+        for (int i = 0; i < xs.Length; i++)
+        {
+            campos[i] = Txt(Centro(p, "Valor_" + etiquetas[i], yValor, 240, 40, xs[i]), valores[i], FInterBold, 28, i == rojo ? RojoTexto : Blanco);
+            Txt(Centro(p, "Etiqueta_" + etiquetas[i], yValor + 30, 240, 20, xs[i]), etiquetas[i], FInterBold, 14, Gris);
+        }
+        return campos;
+    }
+
+    // ---------------------------------------------------------------- pantallas
+    static GameObject CrearPantallaCarga()
+    {
+        var root = Lienzo("PantallaCarga", 100);
+        var grupo = root.AddComponent<CanvasGroup>();
+        var pc = root.AddComponent<PantallaCarga>(); pc.Grupo = grupo;
+        Img(Estirar(root.transform, "Fondo"), null, Color.black).raycastTarget = true;
+
+        var carga = Estirar(root.transform, "PanelCarga"); pc.PanelCarga = carga.gameObject;
+        Txt(Centro(carga, "Antetitulo", 434, 1200, 30), "CENTRO CIENTÍFICO DE HADES", FInterBold, 22, RojoTexto);
+        Titulo(carga, "Titulo", "PREPARANDO DESPLIEGUE", 497, 96);
+        var barra = Centro(carga, "Barra", 581, 528, 3); Img(barra, null, FondoBarra);
+        var relleno = Nodo(barra, "Relleno"); relleno.anchorMin = relleno.anchorMax = relleno.pivot = new Vector2(0, 0.5f);
+        relleno.anchoredPosition = Vector2.zero; relleno.sizeDelta = new Vector2(0, 3); Img(relleno, null, RojoInst);
+        pc.BarraRelleno = relleno; pc.AnchoBarra = 528;
+        Txt(Centro(carga, "Enlace", 624, 400, 20), "ENLACE", FInterBold, 14, RojoTexto);
+        pc.MensajeEnlace = Txt(Centro(carga, "Mensaje", 652, 1400, 30), "", FInter, 20, Blanco);
+        LineaInferior(carga, null);
+
+        var error = Estirar(root.transform, "PanelError"); pc.PanelError = error.gameObject;
+        Txt(Centro(error, "Antetitulo", 314, 1200, 30), "ERROR DE CARGA", FInterBold, 22, RojoTexto);
+        Titulo(error, "Titulo", "DESPLIEGUE INTERRUMPIDO", 378, 96);
+        Separador(error, 450);
+        Txt(Centro(error, "Detalle", 492, 1400, 30), "Faltan elementos indispensables para iniciar la partida.", FInter, 20, Secundario);
+        var lista = error.gameObject.AddComponent<ListaOpciones>();
+        AlElegir(Opcion(error, lista, "REINTENTAR", 656), pc.Reintentar);
+        AlElegir(Opcion(error, lista, "MENÚ PRINCIPAL", 730), pc.IrAlMenu);
+        pc.OpcionesError = lista;
+        LineaInferior(error, "↑ ↓  SELECCIONAR      ENTER  CONFIRMAR");
+        error.gameObject.SetActive(false);
+        return root;
+    }
+
+    static GameObject CrearHUD()
+    {
+        var root = Lienzo("HUD", 10);
+        var h = root.AddComponent<HUD>(); var t = root.transform;
+        h.Lienzo = (RectTransform)t;
+
+        // Vida y batería
+        Txt(Arriba(t, "VidaEtiqueta", 64, 64, 200, 22), "VIDA", FInterBold, 14, Gris, TextAlignmentOptions.Left);
+        h.VidaValor = Txt(Arriba(t, "VidaValor", 194, 62, 200, 26), "", FKelly, 18, Blanco, TextAlignmentOptions.Right);
+        Img(Arriba(t, "VidaFondo", 64, 94, 330, 16), null, FondoBarra);
+        var vr = Arriba(t, "VidaRelleno", 64, 94, 330, 16); Img(vr, null, Blanco); h.VidaRelleno = vr;
+        Txt(Arriba(t, "BateriaEtiqueta", 64, 134, 200, 22), "BATERÍA", FInterBold, 14, Gris, TextAlignmentOptions.Left);
+        h.BateriaValor = Txt(Arriba(t, "BateriaValor", 194, 132, 200, 26), "", FKelly, 18, Blanco, TextAlignmentOptions.Right);
+        h.BateriaCeldas = new Image[10];
+        for (int i = 0; i < 10; i++) h.BateriaCeldas[i] = Img(Arriba(t, "Celda" + i, 64 + i * 33.33f, 164, 30, 14), null, Blanco);
+
+        // Generadores
+        Txt(Arriba(t, "GeneradoresEtiqueta", 64, 297, 300, 22), "GENERADORES", FInterBold, 14, Gris, TextAlignmentOptions.Left);
+        h.Generadores = new HUD.FilaGenerador[3];
+        for (int i = 0; i < 3; i++)
+        {
+            float y = 326 + i * 56;
+            var fila = Arriba(t, "Generador" + i, 56, y, 300, 57);
+            var g = new HUD.FilaGenerador { AnchoBarra = 214 };
+            g.Rayo = Img(Arriba(fila, "Rayo", 8, 12, 16, 30), SRayo, Blanco);
+            g.Nombre = Txt(Arriba(fila, "Nombre", 36, 4, 200, 26), "", FKelly, 18, Blanco, TextAlignmentOptions.Left);
+            g.Estado = Txt(Arriba(fila, "Estado", 191, 6, 100, 22), "", FKelly, 14, Blanco, TextAlignmentOptions.Right);
+            Img(Arriba(fila, "BarraFondo", 36, 40, 214, 3), null, Hex(0x333333));
+            var br = Arriba(fila, "Barra", 36, 40, 214, 3); g.BarraImagen = Img(br, null, Blanco); g.Barra = br;
+            g.Porcentaje = Txt(Arriba(fila, "Porcentaje", 191, 31, 100, 22), "", FKelly, 14, Gris, TextAlignmentOptions.Right);
+            h.Generadores[i] = g;
+        }
+
+        // Reloj del Ascendido
+        Txt(Centro(t, "RelojEtiqueta", 72, 400, 22), "EL ASCENDIDO LLEGA EN", FInterBold, 14, Gris);
+        h.Reloj = Txt(Centro(t, "Reloj", 108, 400, 60), "", FKelly, 52, Blanco);
+        Img(Centro(t, "RelojFondo", 141, 360, 3), null, FondoBarra);
+        var rb = Nodo(t, "RelojBarra"); rb.anchorMin = rb.anchorMax = new Vector2(0.5f, 1); rb.pivot = new Vector2(0, 0.5f);
+        rb.anchoredPosition = new Vector2(-180, -141); rb.sizeDelta = new Vector2(0, 3); Img(rb, null, RojoTexto); h.RelojBarra = rb;
+
+        // Nivel, cristales, racha y potenciadores
+        Txt(Arriba(t, "NivelEtiqueta", 1444, 62, 100, 22), "NIVEL", FInterBold, 14, Gris, TextAlignmentOptions.Left);
+        h.Nivel = Txt(Arriba(t, "Nivel", 1444, 78, 100, 60), "", FKelly, 52, Blanco, TextAlignmentOptions.Left);
+        h.CristalesTitulo = Txt(Arriba(t, "CristalesEtiqueta", 1512, 62, 200, 22), "", FInterBold, 14, Gris, TextAlignmentOptions.Left);
+        h.GemaLlena = SGemaLlena; h.GemaVacia = SGemaVacia; h.Gemas = new Image[5];
+        for (int i = 0; i < 5; i++) h.Gemas[i] = Img(Arriba(t, "Gema" + i, 1510 + i * 57, 94, 50, 43), SGemaLlena, Color.white);
+        Txt(Arriba(t, "RachaEtiqueta", 1756, 62, 100, 22), "RACHA", FInterBold, 14, Gris, TextAlignmentOptions.Right);
+        h.Racha = Txt(Arriba(t, "Racha", 1756, 78, 100, 60), "", FKelly, 52, RojoInst, TextAlignmentOptions.Right);
+        Txt(Arriba(t, "PotenciadoresEtiqueta", 1444, 165, 200, 20), "POTENCIADORES", FKelly, 14, Gris, TextAlignmentOptions.Left);
+        var pill = Arriba(t, "Potenciador", 1444, 196, 112, 30); Img(pill, SPildora, Hex(0xECEAE4, 0.6f), true);
+        h.Potenciador = Txt(Estirar(pill, "Texto"), "", FKelly, 14, Blanco);
+
+        // Mira
+        var mira = Nodo(t, "Mira"); mira.anchorMin = mira.anchorMax = mira.pivot = new Vector2(0.5f, 0.5f); mira.sizeDelta = new Vector2(48, 48);
+        Img(mira, SMira, Blanco); h.Mira = mira;
+
+        // Interacción (sin generadores todavía: oculta)
+        var inter = Arriba(t, "Interaccion", 794, 792, 320, 44);
+        var tecla = Arriba(inter, "Tecla", 0, 0, 40, 40); Img(tecla, SSolido, Hex(0xB52D3A, 0.33f), true);
+        Txt(Estirar(tecla, "E"), "E", FKelly, 24, Blanco);
+        Txt(Arriba(inter, "Texto", 58, 4, 260, 30), "Mantén para reparar", FKelly, 24, Blanco, TextAlignmentOptions.Left);
+        Img(Arriba(inter, "Barra", 56, 40, 260, 3), null, FondoBarra);
+        inter.gameObject.SetActive(false);
+
+        // Munición y aviso de recarga
+        h.Municion = Txt(Arriba(t, "Municion", 1300, 833, 200, 110), "", FKelly, 92, RojoInst, TextAlignmentOptions.Right);
+        h.Cargador = Txt(Arriba(t, "Cargador", 1510, 892, 150, 40), "", FKelly, 32, Secundario, TextAlignmentOptions.Left);
+        var aviso = Arriba(t, "AvisoRecarga", 1720, 858, 136, 40); Img(aviso, SSolido, Hex(0xB52D3A, 0.33f), true);
+        h.AvisoRecarga = aviso.gameObject; h.AvisoTexto = Txt(Estirar(aviso, "Texto"), "R  RECARGAR", FKelly, 14, Blanco);
+
+        // Mensaje de Enlace (aparece cuando un sistema llama a MostrarEnlace)
+        var enl = Arriba(t, "Enlace", 592, 948, 1000, 60); h.Enlace = enl.gameObject.AddComponent<CanvasGroup>();
+        Txt(Arriba(enl, "Etiqueta", 0, 0, 200, 22), "ENLACE", FInterBold, 14, RojoTexto, TextAlignmentOptions.Left);
+        h.EnlaceTexto = Txt(Arriba(enl, "Texto", 0, 26, 1000, 30), "", FInter, 20, Blanco, TextAlignmentOptions.Left);
+        return root;
+    }
+
+    static GameObject CrearPausa()
+    {
+        var root = Lienzo("Pausa", 50);
+        var mp = root.AddComponent<MenuPausa>();
+        var panel = Estirar(root.transform, "Panel"); mp.Panel = panel.gameObject;
+        Img(panel, null, new Color(0, 0, 0, 0.94f)).raycastTarget = true;
+        Txt(Centro(panel, "Antetitulo", 372, 800, 30), "SISTEMA EN ESPERA", FInterBold, 22, RojoTexto);
+        Titulo(panel, "Titulo", "PAUSA", 458, 150);
+        Separador(panel, 567);
+        Txt(Centro(panel, "Lema", 605, 800, 24), "LA PARTIDA ESPERA EN LA OSCURIDAD", FInter, 16, Gris);
+        var lista = panel.gameObject.AddComponent<ListaOpciones>(); mp.Lista = lista;
+        AlElegir(Opcion(panel, lista, "REANUDAR", 690), mp.Reanudar);
+        Opcion(panel, lista, "OPCIONES", 762, false);
+        AlElegir(Opcion(panel, lista, "REINICIAR PARTIDA", 832), mp.ReiniciarPartida);
+        AlElegir(Opcion(panel, lista, "ABANDONAR SISTEMA", 902), mp.AbandonarSistema);
+        var r = Resumen(panel, 971, new float[] { -340, -140, 60, 260 }, new[] { "EL ASCENDIDO", "NIVEL", "RACHA", "GENERADORES" }, new[] { "04:58", "2", "5", "1/3" }, 2);
+        mp.ResumenReloj = r[0]; mp.ResumenNivel = r[1]; mp.ResumenRacha = r[2]; mp.ResumenGeneradores = r[3];
+        LineaInferior(panel, "↑ ↓  SELECCIONAR      ENTER  CONFIRMAR      ESC  REANUDAR");
+        mp.Dialogo = CrearDialogo(panel);
+        panel.gameObject.SetActive(false);
+        return root;
+    }
+
+    static DialogoConfirmacion CrearDialogo(Transform padre)
+    {
+        var raiz = Estirar(padre, "Dialogo");
+        Img(raiz, null, new Color(0, 0, 0, 0.6f)).raycastTarget = true;
+        var d = raiz.gameObject.AddComponent<DialogoConfirmacion>(); d.SpriteSolido = SSolido; d.SpritePanel = SPanel;
+        var caja = Centro(raiz, "Caja", 540, 720, 317); Img(caja, SSolido, Hex(0x0E0E0E), true);
+        Img(Estirar(caja, "Borde"), SPanel, Color.white, true);
+        Txt(Centro(raiz, "Antetitulo", 440, 700, 24), "CONFIRMACIÓN REQUERIDA", FInterBold, 16, RojoTexto);
+        d.Pregunta = Txt(Centro(raiz, "Pregunta", 500, 700, 54), "", FKelly, 44, Blanco, TextAlignmentOptions.Center, 3);
+        d.Detalle = Txt(Centro(raiz, "Detalle", 563, 700, 30), "", FInter, 20, Secundario);
+        for (int i = 0; i < 2; i++)
+        {
+            var b = Centro(raiz, i == 0 ? "Cancelar" : "Confirmar", 624, 280, 48, i == 0 ? -152 : 152);
+            var img = Img(b, SSolido, Color.white, true); img.raycastTarget = true;
+            var txt = Txt(Estirar(b, "Texto"), i == 0 ? "CANCELAR" : "CONFIRMAR", FInterBold, 16, Blanco);
+            var bd = b.gameObject.AddComponent<BotonDialogo>(); bd.Dialogo = d; bd.Indice = i;
+            if (i == 0) { d.FondoCancelar = img; d.TextoCancelar = txt; } else { d.FondoConfirmar = img; d.TextoConfirmar = txt; }
+        }
+        raiz.gameObject.SetActive(false);
+        return d;
+    }
+
+    static GameObject CrearFinPartida()
+    {
+        var root = Lienzo("FinPartida", 60);
+        var fp = root.AddComponent<FinPartida>();
+        float[] xs = { -278, -100, 82, 296 }; string[] etiquetas = { "TIEMPO", "NIVEL", "REGISTROS", "GENERADORES" };
+
+        var go = Estirar(root.transform, "GameOver"); fp.PanelGameOver = go.gameObject;
+        Img(go, null, Color.black).raycastTarget = true;
+        Txt(Centro(go, "Antetitulo", 234, 800, 30), "GAME OVER", FInterBold, 22, RojoTexto);
+        fp.GameOverTitulo = Titulo(go, "Titulo", "OPERATIVO CAÍDO", 318, 150);
+        Separador(go, 410);
+        fp.GameOverCausa = Txt(Centro(go, "Causa", 452, 1400, 30), "La salud del soldado llegó a cero.", FInter, 20, Secundario);
+        fp.ResumenGameOver = Resumen(go, 556, xs, etiquetas, new[] { "07:36", "6", "4/28", "1/3" });
+        var lgo = go.gameObject.AddComponent<ListaOpciones>();
+        AlElegir(Opcion(go, lgo, "REINTENTAR", 706), fp.Reintentar);
+        AlElegir(Opcion(go, lgo, "MENÚ PRINCIPAL", 780), fp.IrAlMenu);
+        LineaInferior(go, "↑ ↓  SELECCIONAR      ENTER  CONFIRMAR");
+
+        var vi = Estirar(root.transform, "Victoria"); fp.PanelVictoria = vi.gameObject;
+        Img(vi, null, Color.black).raycastTarget = true;
+        fp.VictoriaAntetitulo = Txt(Centro(vi, "Antetitulo", 244, 1200, 30), "OPERACIÓN UMBRAL COMPLETADA", FInterBold, 22, RojoTexto);
+        fp.VictoriaTitulo = Titulo(vi, "Titulo", "INFORMACIÓN RECUPERADA", 318, 100);
+        Separador(vi, 406);
+        Txt(Centro(vi, "Enlace", 508, 400, 20), "ENLACE", FInterBold, 14, RojoTexto);
+        fp.VictoriaMensaje = Txt(Centro(vi, "Mensaje", 538, 1600, 30), "Eco-10, objetivo neutralizado. Información asegurada. Procede al punto de extracción.", FInter, 20, Blanco);
+        fp.ResumenVictoria = Resumen(vi, 656, xs, etiquetas, new[] { "12:41", "9", "11/28", "2/3" });
+        var lvi = vi.gameObject.AddComponent<ListaOpciones>();
+        AlElegir(Opcion(vi, lvi, "VOLVER AL MENÚ", 806), fp.IrAlMenu);
+        LineaInferior(vi, "ENTER  CONFIRMAR");
+        go.gameObject.SetActive(false); vi.gameObject.SetActive(false);
+        return root;
+    }
+
+    static void CrearMenuPrincipal()
+    {
+        var yaAbierta = SceneManager.GetSceneByPath(MenuScene);
+        bool estabaAbierta = yaAbierta.IsValid() && yaAbierta.isLoaded;
+        Scene escena = estabaAbierta ? yaAbierta : EditorSceneManager.OpenScene(MenuScene, OpenSceneMode.Additive);
+        foreach (var r in escena.GetRootGameObjects()) Object.DestroyImmediate(r);
+        var anterior = SceneManager.GetActiveScene(); SceneManager.SetActiveScene(escena);
+
+        // Con AudioListener: sin él Unity avisa en consola y la música del menú no se oiría.
+        var cam = new GameObject("Camara", typeof(Camera), typeof(UniversalAdditionalCameraData), typeof(AudioListener));
+        var c = cam.GetComponent<Camera>(); c.clearFlags = CameraClearFlags.SolidColor; c.backgroundColor = Color.black; c.orthographic = true;
+        cam.tag = "MainCamera";
+        new GameObject("EventSystem", typeof(EventSystem), typeof(InputSystemUIInputModule));
+
+        var root = Lienzo("MenuPrincipal", 0); var t = root.transform;
+        var mp = root.AddComponent<MenuPrincipal>();
+        Img(Estirar(t, "Fondo"), null, Color.black);
+        Img(Estirar(t, "Haz"), SHaz, new Color32(0x12, 0x12, 0x12, 0xFF));   // el sprite lleva la forma; el tono va aquí
+        var lobo = Nodo(t, "Emblema"); lobo.anchorMin = lobo.anchorMax = lobo.pivot = new Vector2(0.5f, 1);
+        lobo.anchoredPosition = new Vector2(0, -200); lobo.sizeDelta = new Vector2(320, 360); Img(lobo, SLobo, Color.white);
+        Txt(Centro(t, "Logotipo", 535, 1400, 170), "AFTER <color=#B52D3A>LIGHT</color>", FKdam, 150, Blanco);
+        Separador(t, 607);
+        Txt(Centro(t, "Lema", 643, 800, 24), "LA OSCURIDAD TE ESPERA", FInter, 16, Gris);
+        var lista = root.AddComponent<ListaOpciones>();
+        AlElegir(Opcion(t, lista, "INICIAR DESPLIEGUE", 780), mp.IniciarDespliegue);
+        Opcion(t, lista, "OPCIONES", 860, false);
+        Opcion(t, lista, "CRÉDITOS", 936, false);
+        AlElegir(Opcion(t, lista, "ABANDONAR SISTEMA", 1012), mp.AbandonarSistema);
+        LineaInferior(t, "↑ ↓  SELECCIONAR      ENTER  CONFIRMAR");
+
+        EditorSceneManager.SaveScene(escena, MenuScene);
+        if (anterior.IsValid()) SceneManager.SetActiveScene(anterior);
+        // Solo se cierra si la abrió el constructor: si el usuario la tenía abierta, cerrarla dejaba el editor en una
+        // escena vacía sin título al terminar.
+        if (!estabaAbierta && SceneManager.sceneCount > 1) EditorSceneManager.CloseScene(escena, true);
+    }
+
+    // El Character de SampleScene (soldado, arma, scripts) pasa a ser el prefab Jugador.
+    static GameObject CrearPrefabJugador()
+    {
+        var existente = AssetDatabase.LoadAssetAtPath<GameObject>(PlayerPrefab);
+        if (existente != null) { AsegurarLinterna(); return existente; }
+        var abierta = SceneManager.GetSceneByPath(TestScene);
+        bool estaba = abierta.IsValid() && abierta.isLoaded;
+        var escena = estaba ? abierta : EditorSceneManager.OpenScene(TestScene, OpenSceneMode.Additive);
+        var character = escena.GetRootGameObjects().SelectMany(r => r.GetComponentsInChildren<Transform>(true)).First(x => x.name == "Character").gameObject;
+        var prefab = PrefabUtility.SaveAsPrefabAssetAndConnect(character, PlayerPrefab, InteractionMode.AutomatedAction);
+        EditorSceneManager.SaveScene(escena);
+        if (!estaba) EditorSceneManager.CloseScene(escena, true);
+        AsegurarLinterna();
+        return prefab;
+    }
+
+    // Linterna del soldado (GDD: la batería del HUD es la de la linterna). El Centro Hades no tiene luz general,
+    // así que sin ella apenas se ve. Luz focal a la altura del pecho, hacia donde mira el jugador.
+    static void AsegurarLinterna()
+    {
+        // Salida de la bala: la boca del arma en la pose de tiro (Shoot_Rifle f1), medida en una copia aparte para no
+        // guardar la pose muestreada en el prefab. PlayerCombat dispara desde ahí aunque la animación lleve el arma cruzada.
+        Vector3? salida = null;
+        var shoot = AssetDatabase.LoadAllAssetsAtPath("Assets/Art/Models/Soldier/Cerberus_Soldier@Shoot.fbx").OfType<AnimationClip>()
+                                 .FirstOrDefault(c => !c.name.StartsWith("__preview"));
+        var vista = EditorSceneManager.NewPreviewScene();      // fuera de las escenas abiertas: no las ensucia
+        var copia = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(PlayerPrefab), vista);
+        try
+        {
+            var soldado = copia.transform.Find("Cerberus_Soldier");
+            var boca = copia.GetComponentsInChildren<Transform>(true).FirstOrDefault(x => x.name == "Boca");
+            if (shoot != null && soldado != null && boca != null)
+            {
+                copia.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+                soldado.localPosition = new Vector3(0f, soldado.localPosition.y, 0f);   // como queda abajo
+                shoot.SampleAnimation(soldado.gameObject, 0f);
+                salida = copia.transform.InverseTransformPoint(boca.position);
+            }
+        }
+        finally { Object.DestroyImmediate(copia); EditorSceneManager.ClosePreviewScene(vista); }
+
+        var root = PrefabUtility.LoadPrefabContents(PlayerPrefab);
+        try
+        {
+            // El modelo va centrado sobre el CharacterController (en SampleScene se había quedado 1 m atrás).
+            var soldado = root.transform.Find("Cerberus_Soldier");
+            if (soldado != null) soldado.localPosition = new Vector3(0f, soldado.localPosition.y, 0f);
+
+            var t = root.transform.Find("Linterna");
+            if (t == null) { t = new GameObject("Linterna").transform; t.SetParent(root.transform, false); }
+            t.localPosition = new Vector3(0.15f, 0.35f, 0.3f);
+            t.localRotation = Quaternion.Euler(26f, 0f, 0f);
+            var luz = t.GetComponent<Light>();
+            if (luz == null) luz = t.gameObject.AddComponent<Light>();     // ?? no sirve con los nulos falsos de Unity
+            luz.type = LightType.Spot; luz.range = 16f; luz.spotAngle = 72f; luz.innerSpotAngle = 36f;
+            luz.intensity = 30f; luz.color = new Color(1f, 0.96f, 0.88f); luz.shadows = LightShadows.Soft;
+
+            // Luz tenue sobre el soldado para que se distinga desde la cámara cenital (sin sombras).
+            var c = root.transform.Find("LuzCercana");
+            if (c == null) { c = new GameObject("LuzCercana").transform; c.SetParent(root.transform, false); }
+            c.localPosition = new Vector3(0f, 2.2f, 0f);
+            var lc = c.GetComponent<Light>();
+            if (lc == null) lc = c.gameObject.AddComponent<Light>();
+            lc.type = LightType.Point; lc.range = 4f; lc.intensity = 1.6f; lc.color = new Color(0.82f, 0.88f, 1f); lc.shadows = LightShadows.None;
+
+            if (salida.HasValue)
+            {
+                var sb = root.transform.Find("SalidaBala");
+                if (sb == null) { sb = new GameObject("SalidaBala").transform; sb.SetParent(root.transform, false); }
+                sb.localPosition = salida.Value; sb.localRotation = Quaternion.identity;
+                var combate = root.GetComponent<AfterLight.PlayerCombat>();
+                if (combate != null) combate.BulletOrigin = sb;
+            }
+            PrefabUtility.SaveAsPrefabAsset(root, PlayerPrefab);
+        }
+        finally { PrefabUtility.UnloadPrefabContents(root); }
+    }
+
+    static void MontarCentroHades(GameObject jugadorPrefab, GameObject hud, GameObject pausa, GameObject fin)
+    {
+        var abierta = SceneManager.GetSceneByPath(MapScene);
+        bool estaba = abierta.IsValid() && abierta.isLoaded;
+        var escena = estaba ? abierta : EditorSceneManager.OpenScene(MapScene, OpenSceneMode.Additive);
+        var nombres = new[] { "Jugador", "CamaraJuego", "HUD", "Pausa", "FinPartida", "EventSystem" };
+        foreach (var r in escena.GetRootGameObjects()) if (nombres.Contains(r.name)) Object.DestroyImmediate(r);
+
+        var inicio = escena.GetRootGameObjects().SelectMany(r => r.GetComponentsInChildren<Transform>(true)).FirstOrDefault(x => x.name == "PlayerStart");
+        var jugador = (GameObject)PrefabUtility.InstantiatePrefab(jugadorPrefab, escena);
+        jugador.name = "Jugador";
+        if (inicio != null) jugador.transform.SetPositionAndRotation(inicio.position + Vector3.up * 1.0f, inicio.rotation);
+
+        var cam = new GameObject("CamaraJuego", typeof(Camera), typeof(UniversalAdditionalCameraData), typeof(AudioListener), typeof(CamaraSeguimiento));
+        SceneManager.MoveGameObjectToScene(cam, escena);
+        cam.tag = "MainCamera";
+        var c = cam.GetComponent<Camera>(); c.clearFlags = CameraClearFlags.SolidColor; c.backgroundColor = Color.black; c.fieldOfView = 60f;
+        cam.transform.rotation = Quaternion.Euler(66.03f, 0f, 0f);
+        var seg = cam.GetComponent<CamaraSeguimiento>(); seg.Objetivo = jugador.transform;
+        cam.transform.position = jugador.transform.position + seg.Desplazamiento;
+
+        foreach (var p in new[] { hud, pausa, fin }) { var i = (GameObject)PrefabUtility.InstantiatePrefab(p, escena); i.name = p.name; }
+        var es = new GameObject("EventSystem", typeof(EventSystem), typeof(InputSystemUIInputModule));
+        SceneManager.MoveGameObjectToScene(es, escena);
+
+        EditorSceneManager.MarkSceneDirty(escena);
+        EditorSceneManager.SaveScene(escena);
+        if (!estaba) EditorSceneManager.CloseScene(escena, true);
+    }
+}

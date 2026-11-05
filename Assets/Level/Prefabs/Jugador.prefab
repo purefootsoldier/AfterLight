@@ -486,6 +486,8 @@ GameObject:
   - component: {fileID: 7082014529094652708}
   - component: {fileID: 9006682567605004779}
   - component: {fileID: 5067057923835771656}
+  - component: {fileID: 1544228950209583774}
+  - component: {fileID: 4901884094176474549}
   m_Layer: 0
   m_Name: Jugador
   m_TagString: Untagged
@@ -673,6 +675,32 @@ MonoBehaviour:
   LegTurnSpeed: 360
   NeutralHips: {x: 0, y: -0, z: -0, w: 1}
   NeutralHipsMeasured: 1
+--- !u!114 &1544228950209583774
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6038845261106466445}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cb9e30a6820512e419b1ec1275a7e075, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::AfterLight.Health
+  MaxHealth: 100
+  DamageMultiplier: 1
+--- !u!114 &4901884094176474549
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6038845261106466445}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cf1a398f0ba174a4081b42772e7e4fc7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::AfterLight.PlayerHealth
 --- !u!1 &6569693545667253255
 GameObject:
   m_ObjectHideFlags: 0

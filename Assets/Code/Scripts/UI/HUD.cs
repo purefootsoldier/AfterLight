@@ -71,6 +71,8 @@ namespace AfterLight
             if (Interaccion) Interaccion.SetActive(false);
             // Viñeta de daño, oscuridad por batería, avisos de recarga e indicadores de generadores.
             if (GetComponent<RetroalimentacionHUD>() == null) gameObject.AddComponent<RetroalimentacionHUD>();
+            // Iconos de las mejoras elegidas, en el sitio de «Potenciadores».
+            if (GetComponent<MejorasHUD>() == null) gameObject.AddComponent<MejorasHUD>();
         }
 
         private void Start() => AplicarValoresDePrueba();

@@ -32,8 +32,8 @@ namespace AfterLight
         [Header("Generadores")]
         [Tooltip("Metros sobre la base del generador donde va su icono")] public float AlturaIcono = 3.2f;
         [Tooltip("Zona (en píxeles del diseño 1920 × 1080) que dejan libre los marcadores fuera de pantalla: el HUD ocupa" +
-                 " la franja de arriba, la columna de la vida y los generadores y la esquina de la munición")]
-        public float MargenSuperior = 250f, MargenInferior = 150f, MargenIzquierdo = 440f, MargenDerecho = 120f;
+                 " la franja de arriba (con las mejoras), la columna de la vida y los generadores y la esquina de la munición")]
+        public float MargenSuperior = 300f, MargenInferior = 150f, MargenIzquierdo = 440f, MargenDerecho = 120f;
 
         private HUD _hud;
         private PlayerCombat _combate;

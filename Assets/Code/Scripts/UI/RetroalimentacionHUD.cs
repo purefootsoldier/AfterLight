@@ -12,6 +12,8 @@ namespace AfterLight
     //   disparar sin balas lo sacude y hace parpadear la munición.
     // - Batería: por debajo del 25 % la pantalla se va oscureciendo desde los bordes hacia el soldado; vacía queda casi
     //   negra. La etiqueta pasa a «BATERÍA BAJA» (ámbar, parpadea) o «SIN CARGA» (rojo).
+    // - Sin energía: con la batería vacía, alerta en el centro un poco arriba («ALERTA / SIN ENERGÍA») con la cuenta
+    //   atrás del margen y qué hacer (volver a un generador operativo o reparar uno). Va por encima de la oscuridad.
     // - Generadores: un rayo sobre cada generador con su distancia, del color de su estado. Si queda fuera de la
     //   pantalla se pega al borde con una flecha hacia él; bajo ataque parpadea.
     // Lo añade el HUD al empezar y construye sus elementos solo: no hace falta rehacer el prefab del HUD.
@@ -41,6 +43,10 @@ namespace AfterLight
         private CamaraSeguimiento _camara;
         private RectTransform _lienzo;
         private Image _oscuridad, _vinetaBateria, _vinetaDano, _progresoRecarga;
+        private CanvasGroup _alerta;
+        private RectTransform _alertaRaiz;
+        private TMP_Text _alertaTitulo, _alertaDetalle;
+        private float _alertaDesde = -1f;
         private TMP_Text _vidaEtiqueta, _bateriaEtiqueta;
         private Image _vidaRelleno;
         private float _destello, _sacudirAvisoHasta = -1f, _parpadeoMunicionHasta = -1f;
@@ -104,6 +110,7 @@ namespace AfterLight
             _oscuridad = Capa("Oscuridad", null, Color.black);
             _vinetaBateria = Capa("VinetaBateria", SpriteVineta(), Color.black);
             _vinetaDano = Capa("VinetaDano", SpriteVineta(), RojoOscuro);
+            CrearAlerta();
 
             var t = transform;
             _vidaEtiqueta = Buscar<TMP_Text>(t, "VidaEtiqueta");
@@ -122,6 +129,42 @@ namespace AfterLight
                 _progresoRecarga.color = new Color(RojoInst.r, RojoInst.g, RojoInst.b, 0.85f);
                 _progresoRecarga.raycastTarget = false;
             }
+        }
+
+        // «ALERTA / SIN ENERGÍA»: centrada, 170 px por encima del centro (y 370 en el diseño de 1920 × 1080).
+        private void CrearAlerta()
+        {
+            _alertaRaiz = new GameObject("AlertaSinEnergia", typeof(RectTransform), typeof(CanvasGroup)).GetComponent<RectTransform>();
+            _alertaRaiz.SetParent(_lienzo, false);
+            _alertaRaiz.anchorMin = _alertaRaiz.anchorMax = new Vector2(0.5f, 0.5f);
+            _alertaRaiz.anchoredPosition = new Vector2(0f, 170f); _alertaRaiz.sizeDelta = new Vector2(900f, 170f);
+            _alerta = _alertaRaiz.GetComponent<CanvasGroup>(); _alerta.alpha = 0f; _alerta.blocksRaycasts = false; _alerta.interactable = false;
+
+            TMP_FontAsset kelly = _hud.Reloj != null ? _hud.Reloj.font : null;
+            TMP_FontAsset inter = _hud.EnlaceTexto != null ? _hud.EnlaceTexto.font : null;
+            var etiqueta = Buscar<TMP_Text>(transform, "VidaEtiqueta");        // Inter Bold en el HUD
+            TMP_FontAsset interBold = etiqueta != null ? etiqueta.font : inter;
+
+            Linea(new Vector2(0f, 74f));
+            Texto("Antetitulo", "ALERTA  ·  LINTERNA", interBold, 16, HUD.Rojo, new Vector2(0f, 52f), 4f);
+            _alertaTitulo = Texto("Titulo", "SIN ENERGÍA", kelly != null ? kelly : inter, 72, HUD.Blanco, new Vector2(0f, 0f), 8f);
+            _alertaDetalle = Texto("Detalle", "", inter, 20, new Color32(0xC9, 0xC9, 0xC9, 0xFF), new Vector2(0f, -52f), 0f);
+            Linea(new Vector2(0f, -76f));
+        }
+
+        private void Linea(Vector2 pos)
+        {
+            var r = Hijo(_alertaRaiz, "Linea", new Vector2(528f, 1.5f), pos);
+            var img = r.gameObject.AddComponent<Image>(); img.color = HUD.Rojo; img.raycastTarget = false;
+        }
+
+        private TMP_Text Texto(string nombre, string texto, TMP_FontAsset fuente, float tam, Color color, Vector2 pos, float espaciado)
+        {
+            var t = Hijo(_alertaRaiz, nombre, new Vector2(900f, tam * 1.25f), pos).gameObject.AddComponent<TextMeshProUGUI>();
+            if (fuente != null) t.font = fuente;
+            t.text = texto; t.fontSize = tam; t.color = color; t.characterSpacing = espaciado;
+            t.alignment = TextAlignmentOptions.Center; t.textWrappingMode = TextWrappingModes.NoWrap; t.raycastTarget = false;
+            return t;
         }
 
         private Image Capa(string nombre, Sprite sprite, Color color)
@@ -238,6 +281,7 @@ namespace AfterLight
             // La viñeta se cierra hacia el soldado y una capa uniforme oscurece todo.
             _vinetaBateria.rectTransform.localScale = Vector3.one * Mathf.Lerp(1.9f, 0.9f, oscuro);
             SetAlfa(_oscuridad, oscuro * oscuro * OscuridadMaxima);
+            ActualizarAlerta();
 
             if (_bateriaEtiqueta == null) return;
             if (_bateria.Empty) { _bateriaEtiqueta.text = "SIN CARGA"; _bateriaEtiqueta.color = HUD.Rojo; }
@@ -247,6 +291,24 @@ namespace AfterLight
                 _bateriaEtiqueta.color = Mathf.Repeat(Time.unscaledTime * 1.5f, 1f) < 0.7f ? HUD.Ambar : HUD.Gris;
             }
             else { _bateriaEtiqueta.text = "BATERÍA"; _bateriaEtiqueta.color = HUD.Gris; }
+        }
+
+        private void ActualizarAlerta()
+        {
+            if (_alerta == null) return;
+            bool vacia = _bateria.Empty && !Juego.PartidaTerminada;
+            if (!vacia) { _alertaDesde = -1f; _alerta.alpha = Mathf.MoveTowards(_alerta.alpha, 0f, Time.unscaledDeltaTime * 4f); return; }
+            if (_alertaDesde < 0f) _alertaDesde = Time.unscaledTime;
+            float t = Time.unscaledTime - _alertaDesde;
+            _alerta.alpha = Mathf.Clamp01(t * 6f);
+            // Entra un poco más grande y se asienta; luego el título late en rojo y blanco.
+            _alertaRaiz.localScale = Vector3.one * Mathf.Lerp(1.15f, 1f, Mathf.Clamp01(t * 5f));
+            _alertaTitulo.color = Color.Lerp(HUD.Blanco, HUD.Rojo, 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 6f));
+
+            bool hayGenerador = Generador.Todos.Exists(g => g.Operativo);
+            string accion = hayGenerador ? "Vuelve a un generador operativo para recargar" : "Repara un generador para recargar";
+            float resto = _bateria.GraceRemaining;
+            _alertaDetalle.text = resto >= 0f ? $"{accion}  ·  <color=#FF5964>{resto:0.0} s</color>" : accion;
         }
 
         private void ActualizarMarcadores()

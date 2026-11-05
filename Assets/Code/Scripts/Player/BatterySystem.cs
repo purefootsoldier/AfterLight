@@ -20,6 +20,8 @@ namespace AfterLight
         public bool Empty => Charge <= 0f;
         public bool Recharging { get; private set; }
         public float ConsumptionMultiplier { get; set; } = 1f;     // CAR-005
+        // Segundos que quedan del margen con la batería vacía antes de «Sin luz»; -1 si no está vacía.
+        public float GraceRemaining => _vaciaDesde >= 0f ? Mathf.Max(0f, EmptyGrace - (Time.time - _vaciaDesde)) : -1f;
 
         private float _vaciaDesde = -1f;
 
@@ -82,7 +84,7 @@ namespace AfterLight
             int pct = Mathf.CeilToInt(Fraction * 100f - 0.001f);
             hud.BateriaPorcentaje = pct;          // también en los «valores de prueba»: el Start del HUD los pinta
             hud.SetBateria(pct);
-            hud.SetBateriaEstado(Recharging, Empty && _vaciaDesde >= 0f ? Mathf.Max(0f, EmptyGrace - (Time.time - _vaciaDesde)) : -1f);
+            hud.SetBateriaEstado(Recharging, Empty ? GraceRemaining : -1f);
         }
     }
 }

@@ -18,7 +18,7 @@ namespace AfterLight
 
         private void Update()
         {
-            if (Juego.PartidaTerminada || Juego.Cargando) return;
+            if (Juego.PartidaTerminada || Juego.Cargando || Juego.EligiendoMejora) return;
             var kb = Keyboard.current; var pad = Gamepad.current;
             bool tecla = kb != null && kb.escapeKey.wasPressedThisFrame || pad != null && pad.startButton.wasPressedThisFrame;
             if (!tecla) return;

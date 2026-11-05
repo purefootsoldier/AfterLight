@@ -13,11 +13,19 @@ namespace AfterLight
         public static bool PartidaTerminada { get; private set; }
         // Hay una pantalla de carga encima: la escena de debajo sigue cargada pero no debe moverse ni responder.
         public static bool Cargando { get; private set; }
-        public static bool EntradaBloqueada => EnPausa || PartidaTerminada || Cargando;
+        // La pantalla «Elige una mejora» está abierta: el tiempo y la simulación se detienen hasta confirmar (GDD).
+        public static bool EligiendoMejora { get; private set; }
+        public static bool EntradaBloqueada => EnPausa || PartidaTerminada || Cargando || EligiendoMejora;
 
         public static void Pausar(bool pausa)
         {
             EnPausa = pausa;
+            Time.timeScale = EntradaBloqueada ? 0f : 1f;
+        }
+
+        public static void ElegirMejora(bool eligiendo)
+        {
+            EligiendoMejora = eligiendo;
             Time.timeScale = EntradaBloqueada ? 0f : 1f;
         }
 
@@ -41,6 +49,7 @@ namespace AfterLight
             EnPausa = false;
             PartidaTerminada = false;
             Cargando = false;
+            EligiendoMejora = false;
             Time.timeScale = 1f;
         }
     }

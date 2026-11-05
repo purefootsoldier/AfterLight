@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ff999518468762c4fbb83dafce99531e, type: 3}
+  m_Name: CAR-004
+  m_EditorClassIdentifier: Assembly-CSharp::AfterLight.UpgradeData
+  Id: CAR-004
+  Nombre: Celdas de reserva
+  Categoria: "Bater\xEDa"
+  Icono: {fileID: 21300000, guid: 3c27b7574fe94ff40a13e0ebff14b74c, type: 3}
+  Stat: 3
+  ValorPorNivel: 20
+  NivelMaximo: 5
+  Efecto: "{0} de capacidad de bater\xEDa"
+  Disponible: 0

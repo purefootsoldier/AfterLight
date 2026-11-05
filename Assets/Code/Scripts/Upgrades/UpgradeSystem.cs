@@ -1,0 +1,108 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace AfterLight
+{
+    // Sistema de mejoras (GDD: Tecnología > Arquitectura > UpgradeData → UpgradeSystem → efecto → objetivo).
+    // Guarda el nivel de cada carta, sortea las opciones de cada subida y recalcula las estadísticas del soldado:
+    // estadística final = base sin mejoras + suma de niveles × valor por nivel (los % se calculan sobre la base).
+    // Va en el Jugador; las mejoras no se conservan entre partidas.
+    public class UpgradeSystem : MonoBehaviour
+    {
+        [Tooltip("Catálogo de cartas (Assets/Level/Data/Mejoras)")]
+        public List<UpgradeData> Catalogo = new List<UpgradeData>();
+        [Tooltip("Opciones por subida de nivel (GDD: 3)")]
+        public int OpcionesPorSeleccion = 3;
+
+        public event Action<UpgradeData, int> MejoraElegida;      // carta y su nuevo nivel
+
+        private readonly Dictionary<UpgradeData, int> _niveles = new Dictionary<UpgradeData, int>();
+        private Health _vida;
+        private PlayerCombat _combate;
+        private PlayerController _movimiento;
+        private FlashlightSystem _linterna;
+        private ProgressionSystem _progresion;
+
+        // Estadísticas base (sin mejoras), leídas al empezar.
+        private float _vidaBase, _danoBase, _cadenciaBase, _recargaBase, _alcanceBase, _velocidadBase, _luzBase, _persistenciaBase;
+        private int _cargadorBase;
+
+        private void Awake()
+        {
+            _vida = GetComponent<Health>();
+            _combate = GetComponent<PlayerCombat>();
+            _movimiento = GetComponent<PlayerController>();
+            _linterna = GetComponent<FlashlightSystem>();
+            _progresion = GetComponent<ProgressionSystem>();
+            if (_vida) _vidaBase = _vida.MaxHealth;
+            if (_combate)
+            {
+                _danoBase = _combate.Damage; _cadenciaBase = _combate.FireRate; _recargaBase = _combate.ReloadTime;
+                _alcanceBase = _combate.Range; _cargadorBase = _combate.MagazineSize;
+            }
+            if (_movimiento) _velocidadBase = _movimiento.MovementSpeed;
+            if (_linterna) { _luzBase = _linterna.DamageBonus; _persistenciaBase = _linterna.WeaknessPersistence; }
+        }
+
+        public int Nivel(UpgradeData carta) => carta != null && _niveles.TryGetValue(carta, out int n) ? n : 0;
+
+        public bool PuedeOfrecerse(UpgradeData carta) => carta != null && carta.Disponible && Nivel(carta) < carta.NivelMaximo;
+
+        // Cartas distintas al azar entre las disponibles que no están al máximo. Pueden salir menos si quedan pocas.
+        public List<UpgradeData> Sortear()
+        {
+            var candidatas = Catalogo.FindAll(PuedeOfrecerse);
+            for (int i = candidatas.Count - 1; i > 0; i--)
+            {
+                int j = UnityEngine.Random.Range(0, i + 1);
+                (candidatas[i], candidatas[j]) = (candidatas[j], candidatas[i]);
+            }
+            if (candidatas.Count > OpcionesPorSeleccion) candidatas.RemoveRange(OpcionesPorSeleccion, candidatas.Count - OpcionesPorSeleccion);
+            return candidatas;
+        }
+
+        public void Aplicar(UpgradeData carta)
+        {
+            if (!PuedeOfrecerse(carta)) return;
+            _niveles[carta] = Nivel(carta) + 1;
+            Recalcular();
+            MejoraElegida?.Invoke(carta, _niveles[carta]);
+        }
+
+        private float Suma(UpgradeStat stat)
+        {
+            float total = 0f;
+            foreach (var par in _niveles) if (par.Key.Stat == stat) total += par.Key.ValorPorNivel * par.Value;
+            return total;
+        }
+
+        private void Recalcular()
+        {
+            if (_vida)
+            {
+                _vida.SetMaxHealth(_vidaBase + Suma(UpgradeStat.VidaMaxima));
+                _vida.DamageReduction = Mathf.Clamp(Suma(UpgradeStat.ReduccionDano), 0f, 0.9f);
+                _vida.InvulnerabilityTime = Suma(UpgradeStat.Invulnerabilidad);
+            }
+            if (_combate)
+            {
+                _combate.Damage = _danoBase * (1f + Suma(UpgradeStat.DanoArma));
+                _combate.FireRate = _cadenciaBase * (1f + Suma(UpgradeStat.Cadencia));
+                _combate.ReloadTime = _recargaBase * Mathf.Max(0.1f, 1f + Suma(UpgradeStat.TiempoRecarga));
+                _combate.Range = _alcanceBase + Suma(UpgradeStat.AlcanceArma);
+                _combate.MagazineSize = _cargadorBase + Mathf.RoundToInt(Suma(UpgradeStat.Cargador));   // no rellena el cargador
+            }
+            if (_movimiento) _movimiento.MovementSpeed = _velocidadBase + Suma(UpgradeStat.Velocidad);
+            if (_linterna)
+            {
+                _linterna.AplicarMejoras(Suma(UpgradeStat.AlcanceLinterna), Suma(UpgradeStat.AperturaHaz));
+                _linterna.DamageBonus = _luzBase + Suma(UpgradeStat.DanoPorLuz);
+                _linterna.WeaknessPersistence = _persistenciaBase + Suma(UpgradeStat.PersistenciaDebilidad);
+            }
+            if (_progresion) _progresion.RadioExtra = Suma(UpgradeStat.RadioRecoleccion);
+            // Batería (CAR-004 a 007), reparación y curación por generador (CAR-019, 021) se aplicarán cuando existan
+            // esos sistemas; mientras tanto esas cartas están marcadas como no disponibles y no se ofrecen.
+        }
+    }
+}

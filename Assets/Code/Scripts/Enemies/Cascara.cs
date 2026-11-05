@@ -55,6 +55,10 @@ namespace AfterLight
         [Tooltip("Propuesta: segundos expuesta tras golpear")]
         public float RecoveryTime = 0.9f;
 
+        [Header("Recompensa")]
+        [Tooltip("Cristales que suelta al morir (GDD: 1 por Cáscara)")]
+        public int Cristales = 1;
+
         [Header("Muerte")]
         [Tooltip("Segundos que queda el cuerpo antes de desaparecer")]
         public float CorpseTime = 3f;

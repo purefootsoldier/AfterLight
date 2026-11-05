@@ -18,6 +18,7 @@ namespace AfterLight
         [Tooltip("Segundos sin poder disparar mientras se recarga")] public float ReloadTime = 1.8f;
         public int Ammo => _ammo;
         public bool IsReloading => _reloadEndTime > 0f;
+        public float LastShotTime { get; private set; } = float.NegativeInfinity;
 
         private int _ammo;
         private float _nextShotTime;
@@ -59,6 +60,7 @@ namespace AfterLight
         {
             if (IsReloading || _ammo <= 0 || Time.time < _nextShotTime) return;
             _nextShotTime = Time.time + 1f / FireRate;
+            LastShotTime = Time.time;
 
             _ammo--;
             if (_ammo == 0) StartReload();

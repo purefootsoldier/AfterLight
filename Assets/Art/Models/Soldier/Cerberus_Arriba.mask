@@ -1,0 +1,89 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!319 &31900000
+AvatarMask:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Cerberus_Arriba
+  m_Mask: 01000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000u
+  m_Elements:
+  - m_Path: 
+    m_Weight: 0
+  - m_Path: Armrests
+    m_Weight: 0
+  - m_Path: Backpack
+    m_Weight: 0
+  - m_Path: Bags
+    m_Weight: 0
+  - m_Path: Belt
+    m_Weight: 0
+  - m_Path: Body
+    m_Weight: 0
+  - m_Path: Boots
+    m_Weight: 0
+  - m_Path: Helmet
+    m_Weight: 0
+  - m_Path: Kneepads
+    m_Weight: 0
+  - m_Path: Lower_Shoulder_Armor
+    m_Weight: 0
+  - m_Path: Unity_Humanoid_Rig
+    m_Weight: 0
+  - m_Path: Unity_Humanoid_Rig/Root
+    m_Weight: 0
+  - m_Path: Unity_Humanoid_Rig/Root/Hips
+    m_Weight: 0
+  - m_Path: Unity_Humanoid_Rig/Root/Hips/LeftUpperLeg
+    m_Weight: 0
+  - m_Path: Unity_Humanoid_Rig/Root/Hips/LeftUpperLeg/LeftLowerLeg
+    m_Weight: 0
+  - m_Path: Unity_Humanoid_Rig/Root/Hips/LeftUpperLeg/LeftLowerLeg/LeftFoot
+    m_Weight: 0
+  - m_Path: Unity_Humanoid_Rig/Root/Hips/LeftUpperLeg/LeftLowerLeg/LeftFoot/LeftToes
+    m_Weight: 0
+  - m_Path: Unity_Humanoid_Rig/Root/Hips/RightUpperLeg
+    m_Weight: 0
+  - m_Path: Unity_Humanoid_Rig/Root/Hips/RightUpperLeg/RightLowerLeg
+    m_Weight: 0
+  - m_Path: Unity_Humanoid_Rig/Root/Hips/RightUpperLeg/RightLowerLeg/RightFoot
+    m_Weight: 0
+  - m_Path: Unity_Humanoid_Rig/Root/Hips/RightUpperLeg/RightLowerLeg/RightFoot/RightToes
+    m_Weight: 0
+  - m_Path: Unity_Humanoid_Rig/Root/Hips/Spine
+    m_Weight: 1
+  - m_Path: Unity_Humanoid_Rig/Root/Hips/Spine/Chest
+    m_Weight: 1
+  - m_Path: Unity_Humanoid_Rig/Root/Hips/Spine/Chest/UpperChest
+    m_Weight: 1
+  - m_Path: Unity_Humanoid_Rig/Root/Hips/Spine/Chest/UpperChest/LeftShoulder
+    m_Weight: 1
+  - m_Path: Unity_Humanoid_Rig/Root/Hips/Spine/Chest/UpperChest/LeftShoulder/LeftUpperArm
+    m_Weight: 1
+  - m_Path: Unity_Humanoid_Rig/Root/Hips/Spine/Chest/UpperChest/LeftShoulder/LeftUpperArm/LeftLowerArm
+    m_Weight: 1
+  - m_Path: Unity_Humanoid_Rig/Root/Hips/Spine/Chest/UpperChest/LeftShoulder/LeftUpperArm/LeftLowerArm/LeftHand
+    m_Weight: 1
+  - m_Path: Unity_Humanoid_Rig/Root/Hips/Spine/Chest/UpperChest/Neck
+    m_Weight: 1
+  - m_Path: Unity_Humanoid_Rig/Root/Hips/Spine/Chest/UpperChest/Neck/Head
+    m_Weight: 1
+  - m_Path: Unity_Humanoid_Rig/Root/Hips/Spine/Chest/UpperChest/RightShoulder
+    m_Weight: 1
+  - m_Path: Unity_Humanoid_Rig/Root/Hips/Spine/Chest/UpperChest/RightShoulder/RightUpperArm
+    m_Weight: 1
+  - m_Path: Unity_Humanoid_Rig/Root/Hips/Spine/Chest/UpperChest/RightShoulder/RightUpperArm/RightLowerArm
+    m_Weight: 1
+  - m_Path: Unity_Humanoid_Rig/Root/Hips/Spine/Chest/UpperChest/RightShoulder/RightUpperArm/RightLowerArm/RightHand
+    m_Weight: 1
+  - m_Path: Unity_Humanoid_Rig/Root/Hips/Spine/Chest/UpperChest/RightShoulder/RightUpperArm/RightLowerArm/RightHand/Rifle_Reference
+    m_Weight: 1
+  - m_Path: Unity_Humanoid_Rig/Root/Hips/Spine/Chest/UpperChest/RightShoulder/RightUpperArm/RightLowerArm/RightHand/Rifle_Reference/Arma_CERBERUS
+    m_Weight: 1
+  - m_Path: Unity_Humanoid_Rig/Root/Hips/Spine/Chest/UpperChest/RightShoulder/RightUpperArm/RightLowerArm/RightHand/Rifle_Reference/Arma_CERBERUS/Arma_CERBERUS_Cargador
+    m_Weight: 1
+  - m_Path: Upper_Shoulder_Armor
+    m_Weight: 0
+  - m_Path: Vest
+    m_Weight: 0

@@ -6,7 +6,9 @@ namespace AfterLight
     [RequireComponent(typeof(CharacterController))]
     public class PlayerController : MonoBehaviour
     {
-        [Tooltip("Propuesta")] public float MovementSpeed = 5f;
+        [Tooltip("Propuesta: velocidad al correr (manteniendo Sprint)")] public float MovementSpeed = 5f;
+        [Tooltip("Propuesta: velocidad al caminar, la de por defecto. La animación de caminar está hecha para 1.4 m/s; con otro valor los pies patinan")]
+        public float WalkSpeed = 1.4f;
         public float Gravity = -20f;
 
         private CharacterController _characterController;
@@ -19,9 +21,9 @@ namespace AfterLight
             _camera = Camera.main;
         }
 
-        public void Move(Vector2 movementVector)
+        public void Move(Vector2 movementVector, bool sprint = false)
         {
-            Vector3 move = CameraRelative(movementVector) * MovementSpeed;
+            Vector3 move = CameraRelative(movementVector) * (sprint ? MovementSpeed : WalkSpeed);
             _verticalVelocity = _characterController.isGrounded ? -2f : _verticalVelocity + Gravity * Time.deltaTime;
             move.y = _verticalVelocity;
 

@@ -20,4 +20,4 @@ MonoBehaviour:
   ValorPorNivel: 20
   NivelMaximo: 5
   Efecto: "{0} de capacidad de bater\xEDa"
-  Disponible: 0
+  Disponible: 1

@@ -20,4 +20,4 @@ MonoBehaviour:
   ValorPorNivel: -0.1
   NivelMaximo: 5
   Efecto: '{0} de consumo con la linterna encendida'
-  Disponible: 0
+  Disponible: 1

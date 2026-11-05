@@ -12,6 +12,8 @@ namespace AfterLight
     // prepara un golpe cuerpo a cuerpo con una señal visible (luz roja que crece), golpea y queda expuesto mientras se
     // recupera. Si pierde al jugador de vista va a la última posición conocida y, si no lo encuentra, vuelve a esperar.
     // Recibir un disparo le revela al jugador. Con pausa, fin de partida o carga no hace nada (Juego.EntradaBloqueada).
+    // El spawner puede mandarla contra un generador operativo (AtacarGenerador): va a por él sin necesidad de verlo y lo
+    // golpea hasta destruirlo; si el soldado la hiere o el generador deja de estar operativo, pasa a por el soldado.
     // Los valores son propuestas: el GDD los deja «por definir».
     [RequireComponent(typeof(NavMeshAgent), typeof(Health))]
     public class Cascara : MonoBehaviour
@@ -82,9 +84,11 @@ namespace AfterLight
 
         public EstadoCascara Estado { get; private set; } = EstadoCascara.AdquirirObjetivo;
         public Transform Objetivo { get; private set; }
+        public Generador ObjetivoGenerador { get; private set; }
         public Health Health { get; private set; }
 
         private NavMeshAgent _agent;
+        private Transform _jugador;
         private IDamageable _objetivoDanable;
         private Health _objetivoVida;
         private float _estadoInicio;
@@ -126,20 +130,40 @@ namespace AfterLight
 
         private void Start()
         {
-            if (Objetivo == null)
+            if (_jugador == null)
             {
                 var jugador = FindAnyObjectByType<PlayerController>();
-                if (jugador != null) AsignarObjetivo(jugador.transform);
+                if (jugador != null) _jugador = jugador.transform;
             }
+            if (Objetivo == null && _jugador != null) AsignarObjetivo(_jugador);
             _estadoInicio = Time.time;
         }
 
         // El spawner (o un futuro director) puede dar el objetivo; también podrá ser un generador.
         public void AsignarObjetivo(Transform objetivo)
         {
+            if (objetivo != null && objetivo.GetComponentInParent<PlayerController>() != null) _jugador = objetivo;
             Objetivo = objetivo;
             _objetivoDanable = objetivo != null ? objetivo.GetComponentInParent<IDamageable>() : null;
             _objetivoVida = objetivo != null ? objetivo.GetComponentInParent<Health>() : null;
+        }
+
+        // La manda contra un generador operativo; con null (o si no está operativo) vuelve a por el soldado.
+        public void AtacarGenerador(Generador generador)
+        {
+            if (generador == null || !generador.Operativo) { VolverAlJugador(); return; }
+            ObjetivoGenerador = generador;
+            Objetivo = generador.transform;
+            _objetivoDanable = null; _objetivoVida = null;
+            _agent.stoppingDistance = 0.2f;      // el punto de acceso ya está pegado al generador
+            if (Estado == EstadoCascara.AdquirirObjetivo || Estado == EstadoCascara.Buscar) Cambiar(EstadoCascara.Perseguir);
+        }
+
+        private void VolverAlJugador()
+        {
+            ObjetivoGenerador = null;
+            _agent.stoppingDistance = AttackRange * 0.8f;
+            AsignarObjetivo(_jugador);
         }
 
         // Le dice dónde buscar (un ruido, un generador atacado, el director): va hasta ahí y retoma la persecución si lo ve.
@@ -159,34 +183,39 @@ namespace AfterLight
                 return;
             }
             if (Juego.EntradaBloqueada) return;
+            if (ObjetivoGenerador != null && !ObjetivoGenerador.Operativo && Estado != EstadoCascara.Atacar)
+            {
+                VolverAlJugador();
+                if (Acechar && _jugador != null) Alertar(_jugador.position);
+            }
 
             bool visible = Ve();
             if (visible)
             {
                 _ultimaVezVisto = Time.time;
-                _ultimaPosicion = Objetivo.position;
+                _ultimaPosicion = Destino();
             }
 
             switch (Estado)
             {
                 case EstadoCascara.AdquirirObjetivo:
                     if (visible) Cambiar(EstadoCascara.Perseguir);
-                    else if (Acechar && ObjetivoValido()) Alertar(Objetivo.position);
+                    else if (Acechar && ObjetivoValido()) Alertar(Destino());
                     break;
 
                 case EstadoCascara.Perseguir:
                     if (!ObjetivoValido()) { Cambiar(EstadoCascara.AdquirirObjetivo); break; }
                     if (Time.time - _ultimaVezVisto > LoseTargetTime) { Cambiar(EstadoCascara.Buscar); break; }
-                    if (visible && DistanciaPlana(Objetivo.position) <= AttackRange) { Cambiar(EstadoCascara.PrepararAtaque); break; }
+                    if (visible && DistanciaPlana(PuntoObjetivo()) <= AttackRange) { Cambiar(EstadoCascara.PrepararAtaque); break; }
                     if (Time.time >= _siguienteRuta)
                     {
                         _siguienteRuta = Time.time + 0.2f;
-                        Ir(visible ? Objetivo.position : _ultimaPosicion);
+                        Ir(visible ? Destino() : _ultimaPosicion);
                     }
                     break;
 
                 case EstadoCascara.PrepararAtaque:
-                    Encarar(Objetivo != null ? Objetivo.position : _ultimaPosicion);
+                    Encarar(Objetivo != null ? PuntoObjetivo() : _ultimaPosicion);
                     if (TelegraphLight != null) TelegraphLight.intensity = TelegraphIntensity * Mathf.Clamp01(EnEstado / PrepareTime);
                     if (EnEstado >= PrepareTime) Cambiar(EstadoCascara.Atacar);
                     break;
@@ -198,7 +227,7 @@ namespace AfterLight
                 case EstadoCascara.Recuperarse:
                     if (EnEstado < RecoveryTime) break;
                     if (!ObjetivoValido()) Cambiar(EstadoCascara.AdquirirObjetivo);
-                    else if (visible && DistanciaPlana(Objetivo.position) <= AttackRange) Cambiar(EstadoCascara.PrepararAtaque);
+                    else if (visible && DistanciaPlana(PuntoObjetivo()) <= AttackRange) Cambiar(EstadoCascara.PrepararAtaque);
                     else Cambiar(visible ? EstadoCascara.Perseguir : EstadoCascara.Buscar);
                     break;
 
@@ -211,7 +240,7 @@ namespace AfterLight
                     else if (Time.time - _llegadaBusqueda >= SearchTime) Cambiar(EstadoCascara.AdquirirObjetivo);
                     // Acechando no espera: en cuanto llega va a donde está ahora el jugador.
                     if (Acechar && ObjetivoValido() && (_llegadaBusqueda >= 0f || Estado == EstadoCascara.AdquirirObjetivo))
-                        Alertar(Objetivo.position);
+                        Alertar(Destino());
                     break;
             }
 
@@ -258,6 +287,16 @@ namespace AfterLight
         // El golpe conecta solo si el jugador sigue cerca y delante al soltarse: la preparación es su ventana para esquivar.
         private void Golpear()
         {
+            if (ObjetivoGenerador != null)
+            {
+                if (!ObjetivoGenerador.Operativo) return;
+                Vector3 punto = ObjetivoGenerador.PuntoMasCercano(transform.position);
+                Vector3 h = punto - transform.position; h.y = 0f;
+                if (h.magnitude > HitRange) return;
+                if (h.sqrMagnitude > 1e-4f && Vector3.Angle(transform.forward, h) > HitAngle * 0.5f) return;
+                ObjetivoGenerador.RecibirDano(Damage);
+                return;
+            }
             if (!ObjetivoValido() || _objetivoDanable == null) return;
             Vector3 hacia = Objetivo.position - transform.position;
             hacia.y = 0f;
@@ -272,6 +311,8 @@ namespace AfterLight
             if (dano <= 0f || Health.IsDead) return;
             _flashHasta = Time.time + FlashTime;
             Disparador(GolpeadoId);
+            // Herida mientras ataca un generador: deja el generador y va a por el soldado.
+            if (ObjetivoGenerador != null) VolverAlJugador();
             // Un disparo le revela dónde está el jugador.
             if (ObjetivoValido())
             {
@@ -304,11 +345,24 @@ namespace AfterLight
         }
 
         // ---------- Percepción ----------
-        private bool ObjetivoValido() => Objetivo != null && (_objetivoVida == null || !_objetivoVida.IsDead);
+        private bool ObjetivoValido() => ObjetivoGenerador != null ? ObjetivoGenerador.Operativo
+                                          : Objetivo != null && (_objetivoVida == null || !_objetivoVida.IsDead);
+
+        // Dónde golpear: el soldado o el punto del generador más cercano.
+        private Vector3 PuntoObjetivo() => ObjetivoGenerador != null ? ObjetivoGenerador.PuntoMasCercano(transform.position) : Objetivo.position;
+
+        // A dónde caminar: el soldado o el punto del NavMesh pegado al generador.
+        private Vector3 Destino()
+        {
+            if (ObjetivoGenerador == null) return Objetivo.position;
+            Vector3 p = ObjetivoGenerador.PuntoMasCercano(transform.position);
+            return NavMesh.SamplePosition(p, out var hit, 2f, NavMesh.AllAreas) ? hit.position : p;
+        }
 
         private bool Ve()
         {
             if (!ObjetivoValido()) return false;
+            if (ObjetivoGenerador != null) return true;      // sabe dónde está su generador
             float d = DistanciaPlana(Objetivo.position);
             if (d <= HearingRange) return true;
             bool persiguiendo = Estado != EstadoCascara.AdquirirObjetivo && Estado != EstadoCascara.Buscar;

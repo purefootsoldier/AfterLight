@@ -20,4 +20,4 @@ MonoBehaviour:
   ValorPorNivel: 5
   NivelMaximo: 4
   Efecto: '{0} PV al restaurar un generador'
-  Disponible: 0
+  Disponible: 1

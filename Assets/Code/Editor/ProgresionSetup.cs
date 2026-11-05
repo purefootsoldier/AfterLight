@@ -9,8 +9,8 @@ using UnityEngine.SceneManagement;
 // Menú AfterLight > Montar subida de nivel y mejoras. Se puede repetir:
 // - Cartas CAR-001 a CAR-021 en Assets/Level/Data/Mejoras (UpgradeData), con los valores de AfterLight_Stats.xlsx.
 //   Las distancias y velocidades pasan a la escala del prototipo (× 12/28.8: el arma alcanza 12 m y no 28.8 m), así
-//   que +2.4 m queda en +1 m, +0.72 m/s en +0.3 m/s y +1.2 m en +0.5 m. Las de batería y generadores quedan sin
-//   ofrecer hasta que existan esos sistemas; CAR-006 y CAR-018 no aplican en el prototipo (GDD).
+//   que +2.4 m queda en +1 m, +0.72 m/s en +0.3 m/s y +1.2 m en +0.5 m. CAR-006 y CAR-018 no aplican en el
+//   prototipo (GDD) y no se ofrecen.
 // - Iconos de Assets/Art/UI/Mejoras (exportados del Figma, «Icono mejora / …»).
 // - Prefab Assets/Level/Prefabs/Cristal.prefab: cristal violeta #C18AFF con luz propia.
 // - Jugador.prefab: FlashlightSystem, UpgradeSystem y ProgressionSystem.
@@ -30,10 +30,10 @@ public static class ProgresionSetup
         ("CAR-001", "Vitalidad reforzada", "Supervivencia", UpgradeStat.VidaMaxima, 20f, 5, "{0} PV máximos", true),
         ("CAR-002", "Blindaje reactivo", "Supervivencia", UpgradeStat.ReduccionDano, 0.05f, 5, "{0} de reducción de daño", true),
         ("CAR-003", "Respuesta de emergencia", "Supervivencia", UpgradeStat.Invulnerabilidad, 0.1f, 3, "{0} s de invulnerabilidad tras un golpe", true),
-        ("CAR-004", "Celdas de reserva", "Batería", UpgradeStat.CapacidadBateria, 20f, 5, "{0} de capacidad de batería", false),
-        ("CAR-005", "Consumo eficiente", "Batería", UpgradeStat.ConsumoLinternaEncendida, -0.1f, 5, "{0} de consumo con la linterna encendida", false),
+        ("CAR-004", "Celdas de reserva", "Batería", UpgradeStat.CapacidadBateria, 20f, 5, "{0} de capacidad de batería", true),
+        ("CAR-005", "Consumo eficiente", "Batería", UpgradeStat.ConsumoLinternaEncendida, -0.1f, 5, "{0} de consumo con la linterna encendida", true),
         ("CAR-006", "Circuito de bajo consumo", "Batería", UpgradeStat.ConsumoLinternaApagada, -0.15f, 4, "{0} de consumo con la linterna apagada", false),
-        ("CAR-007", "Última reserva", "Batería", UpgradeStat.MargenBateriaVacia, 1f, 3, "{0} s de margen con la batería vacía", false),
+        ("CAR-007", "Última reserva", "Batería", UpgradeStat.MargenBateriaVacia, 1f, 3, "{0} s de margen con la batería vacía", true),
         ("CAR-008", "Óptica de largo alcance", "Linterna", UpgradeStat.AlcanceLinterna, 1f, 4, "{0} m de alcance de la linterna", true),
         ("CAR-009", "Haz expandido", "Linterna", UpgradeStat.AperturaHaz, 10f, 3, "{0}° de apertura del haz", true),
         ("CAR-010", "Exposición intensificada", "Linterna", UpgradeStat.DanoPorLuz, 0.05f, 5, "{0} al daño extra por luz", true),
@@ -45,9 +45,9 @@ public static class ProgresionSetup
         ("CAR-016", "Calibración balística", "Combate", UpgradeStat.AlcanceArma, 1f, 4, "{0} m de alcance del arma", true),
         ("CAR-017", "Paso ligero", "Movimiento", UpgradeStat.Velocidad, 0.3f, 4, "{0} m/s de velocidad al correr", true),
         ("CAR-018", "Avance táctico", "Movimiento", UpgradeStat.VelocidadApuntando, 0.25f, 4, "{0} m/s al apuntar", false),
-        ("CAR-019", "Herramientas de campo", "Interacción", UpgradeStat.VelocidadReparacion, 2f, 5, "{0} puntos/s de reparación", false),
+        ("CAR-019", "Herramientas de campo", "Interacción", UpgradeStat.VelocidadReparacion, 2f, 5, "{0} puntos/s de reparación", true),
         ("CAR-020", "Recolector magnético", "Interacción", UpgradeStat.RadioRecoleccion, 0.5f, 4, "{0} m al radio de recolección", true),
-        ("CAR-021", "Restauración vital", "Interacción", UpgradeStat.CuracionGenerador, 5f, 4, "{0} PV al restaurar un generador", false),
+        ("CAR-021", "Restauración vital", "Interacción", UpgradeStat.CuracionGenerador, 5f, 4, "{0} PV al restaurar un generador", true),
     };
 
     [MenuItem("AfterLight/Montar subida de nivel y mejoras")]

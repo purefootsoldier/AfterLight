@@ -20,4 +20,4 @@ MonoBehaviour:
   ValorPorNivel: 1
   NivelMaximo: 3
   Efecto: "{0} s de margen con la bater\xEDa vac\xEDa"
-  Disponible: 0
+  Disponible: 1

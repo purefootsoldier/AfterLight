@@ -23,9 +23,12 @@ namespace AfterLight
         private PlayerController _movimiento;
         private FlashlightSystem _linterna;
         private ProgressionSystem _progresion;
+        private BatterySystem _bateria;
+        private InteraccionGenerador _reparacion;
 
         // Estadísticas base (sin mejoras), leídas al empezar.
         private float _vidaBase, _danoBase, _cadenciaBase, _recargaBase, _alcanceBase, _velocidadBase, _luzBase, _persistenciaBase;
+        private float _capacidadBase, _margenBase, _reparacionBase, _curacionBase;
         private int _cargadorBase;
 
         private void Awake()
@@ -35,6 +38,10 @@ namespace AfterLight
             _movimiento = GetComponent<PlayerController>();
             _linterna = GetComponent<FlashlightSystem>();
             _progresion = GetComponent<ProgressionSystem>();
+            _bateria = GetComponent<BatterySystem>();
+            _reparacion = GetComponent<InteraccionGenerador>();
+            if (_bateria) { _capacidadBase = _bateria.Capacity; _margenBase = _bateria.EmptyGrace; }
+            if (_reparacion) { _reparacionBase = _reparacion.VelocidadReparacion; _curacionBase = _reparacion.CuracionAlRestaurar; }
             if (_vida) _vidaBase = _vida.MaxHealth;
             if (_combate)
             {
@@ -101,8 +108,19 @@ namespace AfterLight
                 _linterna.WeaknessPersistence = _persistenciaBase + Suma(UpgradeStat.PersistenciaDebilidad);
             }
             if (_progresion) _progresion.RadioExtra = Suma(UpgradeStat.RadioRecoleccion);
-            // Batería (CAR-004 a 007), reparación y curación por generador (CAR-019, 021) se aplicarán cuando existan
-            // esos sistemas; mientras tanto esas cartas están marcadas como no disponibles y no se ofrecen.
+            if (_bateria)
+            {
+                _bateria.SetCapacity(_capacidadBase + Suma(UpgradeStat.CapacidadBateria));        // no rellena la batería
+                _bateria.ConsumptionMultiplier = Mathf.Max(0f, 1f + Suma(UpgradeStat.ConsumoLinternaEncendida));
+                _bateria.EmptyGrace = _margenBase + Suma(UpgradeStat.MargenBateriaVacia);
+            }
+            if (_reparacion)
+            {
+                _reparacion.VelocidadReparacion = _reparacionBase + Suma(UpgradeStat.VelocidadReparacion);
+                _reparacion.CuracionAlRestaurar = _curacionBase + Suma(UpgradeStat.CuracionGenerador);
+            }
+            // CAR-006 (linterna apagada) y CAR-018 (velocidad al apuntar) no aplican en el prototipo: la linterna no se
+            // apaga a voluntad y apuntar no reduce la velocidad.
         }
     }
 }

@@ -491,6 +491,8 @@ GameObject:
   - component: {fileID: 8015714873269789903}
   - component: {fileID: 2161330062484975020}
   - component: {fileID: 1956093454991460053}
+  - component: {fileID: 2590137423233483590}
+  - component: {fileID: 5930864921645635263}
   m_Layer: 0
   m_Name: Jugador
   m_TagString: Untagged
@@ -774,6 +776,37 @@ MonoBehaviour:
   CristalesPrimerNivel: 5
   IncrementoPorNivel: 3
   RadioRecoleccion: 1.5
+--- !u!114 &2590137423233483590
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6038845261106466445}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d2fe705eb3518f44ab5998389cf7c9d9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::AfterLight.BatterySystem
+  Capacity: 100
+  Consumption: 0.5
+  EmptyGrace: 5
+  Linterna: {fileID: 0}
+--- !u!114 &5930864921645635263
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6038845261106466445}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1c92a6c4fd146a54f930590820b664ce, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::AfterLight.InteraccionGenerador
+  VelocidadReparacion: 10
+  CuracionAlRestaurar: 0
+  Margen: 0.8
 --- !u!1 &6569693545667253255
 GameObject:
   m_ObjectHideFlags: 0

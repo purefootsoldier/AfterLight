@@ -21,6 +21,7 @@ namespace AfterLight
 
         private void Update()
         {
+            if (Juego.EntradaBloqueada) return;    // pausa o fin de partida
             playerController.Move(_moveAction.ReadValue<Vector2>());
             if (Mouse.current != null) playerController.AimAt(Mouse.current.position.ReadValue());
 

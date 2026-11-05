@@ -135,7 +135,8 @@ Packages/packages-lock.json linguist-generated
 *.so                    lfs
 # Fonts
 *.otf                   lfs
-*.ttf                   lfs
+# .ttf en git normal: son ligeras (<400 KB) y el presupuesto de LFS del repo está agotado
+*.ttf                   binary
 # Executable/Installer
 *.apk                   lfs
 *.exe                   lfs

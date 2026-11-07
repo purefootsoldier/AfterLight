@@ -25,6 +25,7 @@ public static class AfterLightUIBuilder
     const string UiDir = "Assets/Level/UI/", ResDir = "Assets/Level/UI/Resources/UI/";
     const string MenuScene = "Assets/Level/Scenes/MenuPrincipal.unity", MapScene = "Assets/Level/Scenes/CentroHades.unity";
     const string TestScene = "Assets/Level/Scenes/SampleScene.unity", PlayerPrefab = "Assets/Level/Prefabs/Jugador.prefab";
+    const string CameraPrefab = "Assets/Level/Prefabs/CamaraJuego.prefab";
 
     static readonly Color Blanco = Hex(0xECEAE4), Secundario = Hex(0xC9C9C9), Gris = Hex(0x8A8A8A), RojoTexto = Hex(0xFF5964);
     static readonly Color RojoInst = Hex(0xB52D3A), Linea = Hex(0x2E2E2E), FondoBarra = Hex(0x2A2A2A);
@@ -617,6 +618,20 @@ public static class AfterLightUIBuilder
         finally { PrefabUtility.UnloadPrefabContents(root); }
     }
 
+    // La cámara del juego es el prefab CamaraJuego, para afinarla a mano (inclinación, distancia, adelanto) sin que el
+    // builder la pise: solo se crea si no existe, con los valores por defecto de CamaraSeguimiento.
+    public static GameObject CrearPrefabCamara()
+    {
+        var existente = AssetDatabase.LoadAssetAtPath<GameObject>(CameraPrefab);
+        if (existente != null) return existente;
+        var cam = new GameObject("CamaraJuego", typeof(Camera), typeof(UniversalAdditionalCameraData), typeof(AudioListener), typeof(CamaraSeguimiento));
+        cam.tag = "MainCamera";
+        var c = cam.GetComponent<Camera>(); c.clearFlags = CameraClearFlags.SolidColor; c.backgroundColor = Color.black; c.fieldOfView = 60f;
+        var prefab = PrefabUtility.SaveAsPrefabAsset(cam, CameraPrefab);
+        Object.DestroyImmediate(cam);
+        return prefab;
+    }
+
     static void MontarCentroHades(GameObject jugadorPrefab, GameObject hud, GameObject pausa, GameObject fin, GameObject mejoras)
     {
         var abierta = SceneManager.GetSceneByPath(MapScene);
@@ -630,13 +645,12 @@ public static class AfterLightUIBuilder
         jugador.name = "Jugador";
         if (inicio != null) jugador.transform.SetPositionAndRotation(inicio.position + Vector3.up * 1.0f, inicio.rotation);
 
-        var cam = new GameObject("CamaraJuego", typeof(Camera), typeof(UniversalAdditionalCameraData), typeof(AudioListener), typeof(CamaraSeguimiento));
-        SceneManager.MoveGameObjectToScene(cam, escena);
-        cam.tag = "MainCamera";
-        var c = cam.GetComponent<Camera>(); c.clearFlags = CameraClearFlags.SolidColor; c.backgroundColor = Color.black; c.fieldOfView = 60f;
-        cam.transform.rotation = Quaternion.Euler(66.03f, 0f, 0f);
+        var cam = (GameObject)PrefabUtility.InstantiatePrefab(CrearPrefabCamara(), escena);
+        cam.name = "CamaraJuego";
         var seg = cam.GetComponent<CamaraSeguimiento>(); seg.Objetivo = jugador.transform;
-        cam.transform.position = jugador.transform.position + seg.Desplazamiento;
+        seg.Colocar();   // inclinación, distancia y giro salen del prefab: aquí no se cambia ningún valor
+        PrefabUtility.RecordPrefabInstancePropertyModifications(seg);           // sin esto el objetivo no se guarda en la escena
+        PrefabUtility.RecordPrefabInstancePropertyModifications(cam.transform);
 
         foreach (var p in new[] { hud, pausa, fin, mejoras }) { var i = (GameObject)PrefabUtility.InstantiatePrefab(p, escena); i.name = p.name; }
         var es = new GameObject("EventSystem", typeof(EventSystem), typeof(InputSystemUIInputModule));

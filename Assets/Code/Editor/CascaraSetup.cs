@@ -13,7 +13,7 @@ using UnityEngine.SceneManagement;
 //   anuncia el golpe. Al llegar el modelo basta con cambiar el hijo "Cuerpo" (y darle un Animator con los parámetros
 //   que lee Cascara). Si el prefab ya existe solo se rehace "Cuerpo" y se conservan los valores del Inspector.
 // - Jugador.prefab: Health (100) y PlayerHealth, que mueven la barra de vida del HUD y abren el Game Over.
-// - CentroHades.unity: objeto raíz "Enemigos" con un EnemySpawner (reemplaza solo ese objeto).
+// - CentroHades.unity: objeto raíz "Enemigos" con el DirectorIA, que compra Cáscaras con tickets (reemplaza solo ese objeto).
 public static class CascaraSetup
 {
     const string PrefabPath = "Assets/Level/Prefabs/Cascara.prefab";
@@ -164,8 +164,8 @@ public static class CascaraSetup
 
         var enemigos = new GameObject("Enemigos");
         SceneManager.MoveGameObjectToScene(enemigos, escena);
-        var spawner = enemigos.AddComponent<EnemySpawner>();
-        spawner.Prefab = prefab;
+        var director = enemigos.AddComponent<DirectorIA>();
+        director.Catalogo.Add(new TipoEnemigo { Nombre = "Cáscara", Prefab = prefab, Costo = 1, DesdeSegundo = 0f, Peso = 1f });
 
         EditorSceneManager.MarkSceneDirty(escena);
         EditorSceneManager.SaveScene(escena);

@@ -66,6 +66,8 @@ public static class AfterLightUIBuilder
         try
         {
             Guardar(CrearPantallaCarga(), ResDir + "PantallaCarga.prefab");
+            Guardar(CrearPantallaOpciones(), ResDir + "PantallaOpciones.prefab");
+            Guardar(CrearPantallaCreditos(), ResDir + "PantallaCreditos.prefab");
             var hud = Guardar(CrearHUD(), UiDir + "HUD.prefab");
             var pausa = Guardar(CrearPausa(), UiDir + "Pausa.prefab");
             var fin = Guardar(CrearFinPartida(), UiDir + "FinPartida.prefab");
@@ -237,7 +239,7 @@ public static class AfterLightUIBuilder
         o.DestelloDer = Img(Pieza("DestelloDer", wS / 2 + 80, 90, 10), SDestello, Blanco);
         o.GuionIzq = Img(Pieza("GuionIzq", -(wN / 2 + 30), 28, 1.5f), null, Hex(0x5A5A5A));
         o.GuionDer = Img(Pieza("GuionDer", wN / 2 + 30, 28, 1.5f), null, Hex(0x5A5A5A));
-        lista.Opciones.Add(o);
+        if (lista != null) lista.Opciones.Add(o);     // sin lista es una opción suelta (Volver en Opciones)
         o.MostrarSeleccion(false);
         return o;
     }
@@ -380,7 +382,7 @@ public static class AfterLightUIBuilder
         Txt(Centro(panel, "Lema", 605, 800, 24), "LA PARTIDA ESPERA EN LA OSCURIDAD", FInter, 16, Gris);
         var lista = panel.gameObject.AddComponent<ListaOpciones>(); mp.Lista = lista;
         AlElegir(Opcion(panel, lista, "REANUDAR", 690), mp.Reanudar);
-        Opcion(panel, lista, "OPCIONES", 762, false);
+        AlElegir(Opcion(panel, lista, "OPCIONES", 762), mp.AbrirOpciones);
         AlElegir(Opcion(panel, lista, "REINICIAR PARTIDA", 832), mp.ReiniciarPartida);
         AlElegir(Opcion(panel, lista, "ABANDONAR SISTEMA", 902), mp.AbandonarSistema);
         var r = Resumen(panel, 971, new float[] { -340, -140, 60, 260 }, new[] { "EL ASCENDIDO", "NIVEL", "RACHA", "GENERADORES" }, new[] { "04:58", "2", "5", "1/3" }, 2);
@@ -469,6 +471,178 @@ public static class AfterLightUIBuilder
         return d;
     }
 
+    // «Configuración / Opciones»: cuatro paneles de 400 × 420 desde x 100, cada 440, en y 270; Volver debajo.
+    static GameObject CrearPantallaOpciones()
+    {
+        var root = Lienzo("PantallaOpciones", 70); var t = root.transform;
+        var po = root.AddComponent<PantallaOpciones>();
+        Img(Estirar(t, "Fondo"), null, Color.black).raycastTarget = true;
+        Txt(Centro(t, "Antetitulo", 84, 800, 30), "CONFIGURACIÓN", FInterBold, 22, RojoTexto);
+        Titulo(t, "Titulo", "OPCIONES", 156, 96);
+        po.SeparadorResolucion = FKelly.HasCharacter('×', true, true) ? " × " : " x ";
+
+        var ajustes = new List<AjusteOpcion>();
+        var audio = PanelOpciones(t, "Audio", "AUDIO", 100);
+        float y = 68;
+        foreach (var (clave, etiqueta) in new[] { ("VolumenGeneral", "Volumen general"), ("Musica", "Música"), ("Efectos", "Efectos"), ("Voces", "Voces") })
+        { ajustes.Add(Ajuste(audio, clave, etiqueta, y, true)); y += 53; }
+
+        var video = PanelOpciones(t, "Video", "VIDEO", 540);
+        ajustes.Add(Ajuste(video, "Resolucion", "Resolución", 68, false));
+        ajustes.Add(Ajuste(video, "PantallaCompleta", "Pantalla completa", 110, false));
+        ajustes.Add(Ajuste(video, "FiltroVHS", "Filtro VHS", 152, false));
+        ajustes.Add(Ajuste(video, "Brillo", "Brillo", 194, true));
+
+        // Solo informativo: la reasignación de teclas está por definir (GDD: Guardado y Configuración).
+        var controles = PanelOpciones(t, "Controles", "CONTROLES", 980);
+        y = 68;
+        foreach (var (etiqueta, valor) in new[] { ("Mover", "W A S D"), ("Correr", "SHIFT"), ("Interactuar", "E"), ("Recargar", "R"), ("Disparar", "CLIC IZQUIERDO"), ("Pausa", "ESC") })
+        {
+            var fila = Arriba(controles, etiqueta, 33, y, 334, 24);
+            Txt(Arriba(fila, "Etiqueta", 0, 0, 200, 24), etiqueta, FInter, 20, Blanco, TextAlignmentOptions.Left);
+            Txt(Arriba(fila, "Valor", 134, 1, 200, 22), valor, FKelly, 18, Blanco, TextAlignmentOptions.Right);
+            y += 42;
+        }
+
+        var acceso = PanelOpciones(t, "Accesibilidad", "ACCESIBILIDAD", 1420);
+        ajustes.Add(Ajuste(acceso, "Subtitulos", "Subtítulos", 68, false));
+        ajustes.Add(Ajuste(acceso, "TamanoTexto", "Tamaño de texto", 110, false));
+        Txt(Arriba(acceso, "Nota", 33, 152, 334, 20), "Las demás opciones están por definir.", FInter, 16, Gris, TextAlignmentOptions.Left);
+
+        po.Ajustes = ajustes.ToArray();
+        po.Volver = Opcion(t, null, "VOLVER", 775);
+        string lados = FInter.HasCharacter('←', true, true) && FInter.HasCharacter('→', true, true) ? "← →" : "A  D";
+        LineaInferior(t, "↑ ↓  SELECCIONAR      " + lados + "  CAMBIAR      ESC  VOLVER");
+        return root;
+    }
+
+    static RectTransform PanelOpciones(Transform padre, string nombre, string seccion, float x)
+    {
+        var r = Arriba(padre, nombre, x, 270, 400, 420);
+        Img(r, null, Hex(0x0A0A0A));
+        Marco(r, Hex(0x2A2A2A));
+        Txt(Arriba(r, "Seccion", 33, 33, 300, 17), seccion, FInterBold, 14, RojoTexto, TextAlignmentOptions.Left);
+        return r;
+    }
+
+    // Fila ajustable: etiqueta a la izquierda, valor a la derecha y, si lleva barra, una línea de 3 px debajo.
+    static AjusteOpcion Ajuste(RectTransform panel, string clave, string etiqueta, float y, bool barra)
+    {
+        var fila = Arriba(panel, clave, 33, y, 334, barra ? 35 : 24);
+        Img(fila, null, new Color(0, 0, 0, 0)).raycastTarget = true;
+        var a = fila.gameObject.AddComponent<AjusteOpcion>(); a.Clave = clave;
+        a.Marca = Img(Arriba(fila, "Marca", -14, 2, 3, 20), null, RojoInst); a.Marca.enabled = false;
+        a.Etiqueta = Txt(Arriba(fila, "Etiqueta", 0, 0, 250, 24), etiqueta, FInter, 20, Blanco, TextAlignmentOptions.Left);
+        a.Valor = Txt(Arriba(fila, "Valor", 134, 1, 200, 22), "", FKelly, 18, Blanco, TextAlignmentOptions.Right);
+        if (barra)
+        {
+            var b = Arriba(fila, "Barra", 0, 32, 334, 3); Img(b, null, FondoBarra);
+            var rel = Nodo(b, "Relleno"); rel.anchorMin = rel.anchorMax = rel.pivot = new Vector2(0, 0.5f);
+            rel.anchoredPosition = Vector2.zero; rel.sizeDelta = new Vector2(0, 3); Img(rel, null, Blanco);
+            a.Barra = b; a.Relleno = rel;
+        }
+        return a;
+    }
+
+    // «AfterLight / Créditos». Nombres y roles de Roles y Responsabilidades del GDD.
+    static GameObject CrearPantallaCreditos()
+    {
+        var root = Lienzo("PantallaCreditos", 70); var t = root.transform;
+        var pc = root.AddComponent<PantallaCreditos>();
+        Img(Estirar(t, "Fondo"), null, Color.black).raycastTarget = true;
+        Txt(Centro(t, "Antetitulo", 184, 800, 30), "AFTERLIGHT", FInterBold, 22, RojoTexto);
+        Titulo(t, "Titulo", "CRÉDITOS", 270, 96);
+        Separador(t, 345);
+
+        void Rol(string nombre, string texto, float y) => Txt(Centro(t, nombre, y, 800, 20), texto, FInterBold, 14, Gris);
+        void Nombre(string nombre, string texto, float y) => Txt(Centro(t, nombre, y, 1200, 46), texto, FKelly, 32, Blanco);
+
+        Rol("Rol_Responsable", "RESPONSABLE DEL PROYECTO", 403);
+        Nombre("Nombre_Responsable", "Gael Yannik Gutiérrez Hernández", 440);
+        Rol("Rol_Equipo", "EQUIPO", 500);
+        var equipo = new[]
+        {
+            ("PROGRAMACIÓN Y MODELO 3D", "José Roberto Fuentes Salinas"),
+            ("ARTE", "Enrique Herrera Loeza"),
+            ("DISEÑO DE INTERFAZ", "Julián Hernández Primo"),
+            ("AUDIO", "Diego Rubén Correa Chávez"),
+            ("NARRATIVA", "Jorge Alberto Alcazar Castellanos"),
+        };
+        for (int i = 0; i < equipo.Length; i++)
+        {
+            float y = 536 + i * 38;
+            Txt(Centro(t, "Area_" + i, y, 400, 20, -215), equipo[i].Item1, FInterBold, 14, Gris, TextAlignmentOptions.Right);
+            Txt(Centro(t, "Integrante_" + i, y, 520, 34, 275), equipo[i].Item2, FKelly, 26, Blanco, TextAlignmentOptions.Left);
+        }
+        Rol("Rol_Guia", "GUÍA DEL GDD", 745);
+        Nombre("Nombre_Guia", "Ing. Luis Fernando Villafaña Rejón", 782);
+
+        var lista = root.AddComponent<ListaOpciones>(); pc.Lista = lista;
+        AlElegir(Opcion(t, lista, "VOLVER", 875), pc.Cerrar);
+        LineaInferior(t, "ENTER  CONFIRMAR      ESC  VOLVER");
+        return root;
+    }
+
+    // Solo Opciones y Créditos, sin rehacer el resto de la interfaz: guarda sus prefabs y habilita sus botones en el
+    // menú principal y en la pausa (que son los mismos que pone Construir interfaz y partida).
+    [MenuItem("AfterLight/Construir opciones y créditos")]
+    public static void ConstruirOpcionesYCreditos()
+    {
+        var menu = SceneManager.GetSceneByPath(MenuScene);
+        if (menu.IsValid() && menu.isDirty) { Debug.LogError($"[Interfaz] {MenuScene} tiene cambios sin guardar. Guárdala y vuelve a construir."); return; }
+        Directory.CreateDirectory(ResDir);
+        CargarSprites();
+        PrepararFuentes();
+        var activa = SceneManager.GetActiveScene();
+        var temporal = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive);
+        SceneManager.SetActiveScene(temporal);
+        try
+        {
+            Guardar(CrearPantallaOpciones(), ResDir + "PantallaOpciones.prefab");
+            Guardar(CrearPantallaCreditos(), ResDir + "PantallaCreditos.prefab");
+        }
+        finally
+        {
+            if (activa.IsValid() && activa.isLoaded) SceneManager.SetActiveScene(activa);
+            EditorSceneManager.CloseScene(temporal, true);
+        }
+
+        // Pausa: Opciones → MenuPausa.AbrirOpciones
+        var pausa = PrefabUtility.LoadPrefabContents(UiDir + "Pausa.prefab");
+        try
+        {
+            var mp = pausa.GetComponent<MenuPausa>();
+            Conectar(pausa.transform, "Opcion_OPCIONES", mp.AbrirOpciones);
+            PrefabUtility.SaveAsPrefabAsset(pausa, UiDir + "Pausa.prefab");
+        }
+        finally { PrefabUtility.UnloadPrefabContents(pausa); }
+
+        // Menú principal: Opciones y Créditos
+        bool estaba = menu.IsValid() && menu.isLoaded;
+        var escena = estaba ? menu : EditorSceneManager.OpenScene(MenuScene, OpenSceneMode.Additive);
+        var mpr = escena.GetRootGameObjects().Select(r => r.GetComponentInChildren<MenuPrincipal>(true)).First(x => x != null);
+        mpr.Lista = mpr.GetComponent<ListaOpciones>();
+        Conectar(mpr.transform, "Opcion_OPCIONES", mpr.AbrirOpciones);
+        Conectar(mpr.transform, "Opcion_CRÉDITOS", mpr.AbrirCreditos);
+        EditorUtility.SetDirty(mpr);
+        EditorSceneManager.MarkSceneDirty(escena);
+        EditorSceneManager.SaveScene(escena);
+        if (!estaba && SceneManager.sceneCount > 1) EditorSceneManager.CloseScene(escena, true);
+        AssetDatabase.SaveAssets();
+        Debug.Log("[Interfaz] Opciones y Créditos construidos y conectados al menú principal y a la pausa.");
+    }
+
+    static void Conectar(Transform raiz, string nombre, UnityAction accion)
+    {
+        var o = raiz.GetComponentsInChildren<OpcionMenu>(true).First(x => x.name == nombre);
+        for (int i = o.AlElegir.GetPersistentEventCount() - 1; i >= 0; i--) UnityEventTools.RemovePersistentListener(o.AlElegir, i);
+        UnityEventTools.AddPersistentListener(o.AlElegir, accion);
+        o.Habilitada = true;
+        o.MostrarSeleccion(false);
+        EditorUtility.SetDirty(o);
+        if (o.Etiqueta != null) EditorUtility.SetDirty(o.Etiqueta);
+    }
+
     static GameObject CrearFinPartida()
     {
         var root = Lienzo("FinPartida", 60);
@@ -525,10 +699,10 @@ public static class AfterLightUIBuilder
         Txt(Centro(t, "Logotipo", 535, 1400, 170), "AFTER <color=#B52D3A>LIGHT</color>", FKdam, 150, Blanco);
         Separador(t, 607);
         Txt(Centro(t, "Lema", 643, 800, 24), "LA OSCURIDAD TE ESPERA", FInter, 16, Gris);
-        var lista = root.AddComponent<ListaOpciones>();
+        var lista = root.AddComponent<ListaOpciones>(); mp.Lista = lista;
         AlElegir(Opcion(t, lista, "INICIAR DESPLIEGUE", 780), mp.IniciarDespliegue);
-        Opcion(t, lista, "OPCIONES", 860, false);
-        Opcion(t, lista, "CRÉDITOS", 936, false);
+        AlElegir(Opcion(t, lista, "OPCIONES", 860), mp.AbrirOpciones);
+        AlElegir(Opcion(t, lista, "CRÉDITOS", 936), mp.AbrirCreditos);
         AlElegir(Opcion(t, lista, "ABANDONAR SISTEMA", 1012), mp.AbandonarSistema);
         LineaInferior(t, "↑ ↓  SELECCIONAR      ENTER  CONFIRMAR");
 

@@ -673,6 +673,7 @@ MonoBehaviour:
   ShootHold: 0.4
   UpperBlendSpeed: 14
   ReloadBlendSpeed: 7
+  MinHitInterval: 0.25
   WalkSpeed: 1.4
   RunSpeed: 5
   LeftHandIK: 1

@@ -4,7 +4,9 @@ namespace AfterLight
 {
     // Pasa el estado del jugador al Animator del soldado (Cerberus_Soldier.controller):
     // Speed = velocidad horizontal (m/s), Disparando mientras dispara, Recargar al empezar a recargar.
-    // La capa "Arriba" (torso y arma) solo pesa mientras dispara o recarga; el resto del tiempo manda la carrera.
+    // La capa "Arriba" (torso y arma) solo pesa mientras dispara, recarga o acusa un golpe; el resto del tiempo manda la carrera.
+    // Golpe: con cada daño de Health (que no mate) se lanza Hit_Rifle en esa capa; empieza y acaba en la pose de apuntar,
+    // así que encaja con el disparo y se ve también corriendo. No interrumpe la recarga.
     //
     // Mano izquierda: el arma cuelga de la mano derecha, pero quieto/caminar/disparo la llevan al hombro y la carrera cruzada,
     // así que al mezclarse (arrancar, frenar, empezar a disparar corriendo) la mano izquierda se separaba del arma.
@@ -23,6 +25,8 @@ namespace AfterLight
         [Tooltip("Velocidad a la que entra y sale la capa del torso al disparar")] public float UpperBlendSpeed = 14f;
         [Tooltip("Velocidad a la que entra y sale la capa del torso al recargar (más suave: la recarga empieza bajando el arma)")]
         public float ReloadBlendSpeed = 7f;
+        [Tooltip("Segundos mínimos entre dos golpes: con daño continuo no se reinicia a cada fotograma")]
+        public float MinHitInterval = 0.25f;
         [Tooltip("Velocidad (m/s) del clip de caminar en el blend tree")] public float WalkSpeed = 1.4f;
         [Tooltip("Velocidad (m/s) del clip de carrera en el blend tree")] public float RunSpeed = 5f;
         public bool LeftHandIK = true;
@@ -38,11 +42,16 @@ namespace AfterLight
         private static readonly int LocoSpeedId = Animator.StringToHash("VelLocomocion");
         private static readonly int ShotSpeedId = Animator.StringToHash("VelDisparo");
         private static readonly int ShootStateId = Animator.StringToHash("Arriba.Disparar");
+        private static readonly int HitStateId = Animator.StringToHash("Arriba.Golpe");
         private const int UpperLayer = 1;
         private float _lastShotSeen = float.NegativeInfinity;
 
         private CharacterController _characterController;
         private PlayerCombat _combat;
+        private Health _health;
+        private float _hitStart = float.NegativeInfinity;
+        private float _hitClipLength;
+        private bool _hitPending, _hasHitState;
         private bool _wasReloading;
         private bool _wasReloadingLayer;   // la capa sigue saliendo de una recarga: se suelta con la velocidad suave
         private float _upperWeight;
@@ -57,6 +66,7 @@ namespace AfterLight
         {
             _characterController = GetComponent<CharacterController>();
             _combat = GetComponent<PlayerCombat>();
+            _health = GetComponent<Health>();
             if (Anim == null) Anim = GetComponentInChildren<Animator>();
             FindBones();
             if (Anim != null && Anim.runtimeAnimatorController != null)
@@ -67,8 +77,23 @@ namespace AfterLight
                     if (p.nameHash == ShotSpeedId) _hasShotSpeed = true;
                 }
                 foreach (var c in Anim.runtimeAnimatorController.animationClips)
+                {
                     if (c.name == "Shoot_Rifle") _shootClipLength = c.length;
+                    if (c.name == "Hit_Rifle") _hitClipLength = c.length;
+                }
+                _hasHitState = Anim.layerCount > UpperLayer && Anim.HasState(UpperLayer, HitStateId) && _hitClipLength > 0f;
             }
+        }
+
+        private void OnEnable() { if (_health != null) _health.Damaged += OnDamaged; }
+        private void OnDisable() { if (_health != null) _health.Damaged -= OnDamaged; }
+
+        // Daño 0 es curación o cambio de vida máxima; el golpe que mata lo deja para la muerte.
+        private void OnDamaged(float damage, float remaining)
+        {
+            if (damage <= 0f || remaining <= 0f || !_hasHitState) return;
+            if (Time.time - _hitStart < MinHitInterval) return;
+            _hitPending = true;
         }
 
         public void FindBones()
@@ -98,16 +123,24 @@ namespace AfterLight
             Anim.SetFloat(SpeedId, velocity.magnitude, 0.08f, Time.deltaTime);
 
             bool shooting = false, reloading = false;
+            if (_combat != null) reloading = _combat.IsReloading;
+            if (_hitPending)
+            {
+                _hitPending = false;
+                if (!reloading) { _hitStart = Time.time; Anim.Play(HitStateId, UpperLayer, 0f); }
+            }
+            if (reloading) _hitStart = float.NegativeInfinity;   // la recarga (trigger) le quita la capa al golpe
+            bool hit = Time.time - _hitStart < _hitClipLength;
             if (_combat != null)
             {
                 shooting = Time.time - _combat.LastShotTime < ShootHold;
-                reloading = _combat.IsReloading;
                 // Un retroceso por bala: el clip de disparo no va en bucle y se reinicia en cada disparo.
-                // Entre disparos se queda en su último fotograma, que es la pose de apuntar.
+                // Entre disparos se queda en su último fotograma, que es la pose de apuntar. Durante el golpe no se
+                // reinicia (cortaría el golpe); al terminar, el golpe pasa solo a Disparar si sigue disparando.
                 if (_combat.LastShotTime > _lastShotSeen)
                 {
                     _lastShotSeen = _combat.LastShotTime;
-                    if (Anim.layerCount > UpperLayer) Anim.Play(ShootStateId, UpperLayer, 0f);
+                    if (!hit && Anim.layerCount > UpperLayer) Anim.Play(ShootStateId, UpperLayer, 0f);
                 }
                 if (reloading && !_wasReloading) Anim.SetTrigger(ReloadId);
                 _wasReloading = reloading;
@@ -118,7 +151,7 @@ namespace AfterLight
             }
             Anim.SetBool(ShootingId, shooting);
 
-            float target = shooting || reloading ? 1f : 0f;
+            float target = shooting || reloading || hit ? 1f : 0f;
             float blendSpeed = reloading || _wasReloadingLayer ? ReloadBlendSpeed : UpperBlendSpeed;
             _upperWeight = Mathf.MoveTowards(_upperWeight, target, blendSpeed * Time.deltaTime);
             if (reloading) _wasReloadingLayer = true;

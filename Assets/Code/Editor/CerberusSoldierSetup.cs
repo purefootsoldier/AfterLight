@@ -11,7 +11,7 @@ using UnityEngine;
 // - FBX de Assets/Art/Models/Soldier (exportados con Tools/Blender/exportar_soldado_unity.py): rig Generic,
 //   escala 0.42923 (el soldado mide 1.85 m), una toma por archivo; materiales remapeados al del soldado y al del arma.
 // - Cerberus_Soldier.controller: capa base quieto/caminar/correr por Speed; capa "Arriba" (torso y arma, máscara Cerberus_Arriba)
-//   con Disparar y Recargar. SoldierAnimator controla los parámetros y el peso de esa capa.
+//   con Disparar, Recargar y Golpe. SoldierAnimator controla los parámetros y el peso de esa capa.
 // - Prefab Assets/Level/Prefabs/Cerberus_Soldier.prefab con un hijo "Boca" en la punta del cañón y los agarres
 //   de la mano izquierda (Agarre_Quieto, Agarre_Correr) para la IK de SoldierAnimator.
 // - SampleScene: el soldado reemplaza a la cápsula de Character; Muzzle y MuzzleLight pasan a la Boca.
@@ -37,6 +37,7 @@ public static class CerberusSoldierSetup
         (Dir + "Cerberus_Soldier@Run.fbx", "Run_Rifle_v2", true),
         (Dir + "Cerberus_Soldier@Shoot.fbx", "Shoot_Rifle", false),   // un retroceso por bala: SoldierAnimator lo reinicia
         (Dir + "Cerberus_Soldier@Reload.fbx", "Reload_Rifle", false),
+        (Dir + "Cerberus_Soldier@Hit.fbx", "Hit_Rifle", false),       // golpe recibido: SoldierAnimator lo lanza con Health.Damaged
     };
 
     // Montar soldado es para el primer montaje: rehace el controller (GUID nuevo), el prefab del soldado y el Character de
@@ -76,6 +77,7 @@ public static class CerberusSoldierSetup
         var clips = Takes.ToDictionary(t => t.clip, t => AssetDatabase.LoadAllAssetsAtPath(t.file).OfType<AnimationClip>().First(c => c.name == t.clip));
         var ctrl = AssetDatabase.LoadAssetAtPath<AnimatorController>(ControllerPath);
         ConfigureBaseLayer(ctrl, clips);
+        ConfigureHitState(ctrl, clips);
         MeasureNeutralHips(clips["Shoot_Rifle"]);
         AssetDatabase.SaveAssets();
         int faltan = 0;
@@ -167,7 +169,30 @@ public static class CerberusSoldierSetup
         t.AddCondition(AnimatorConditionMode.If, 0, "Recargar");
         t = reload.AddTransition(empty); t.hasExitTime = true; t.exitTime = 0.95f; t.duration = 0.1f;
         ConfigureBaseLayer(ctrl, clips);
+        ConfigureHitState(ctrl, clips);
         return ctrl;
+    }
+
+    // Golpe recibido en la capa del torso (se puede aplicar sobre el controller existente). SoldierAnimator lo lanza con
+    // Animator.Play al recibir daño, como el disparo. Hit_Rifle empieza y acaba en la pose de apuntar (= Shoot_Rifle f1),
+    // así que al terminar sigue disparando si el jugador dispara, o se suelta.
+    static void ConfigureHitState(AnimatorController ctrl, System.Collections.Generic.Dictionary<string, AnimationClip> clips)
+    {
+        if (ctrl.layers.Length < 2) return;
+        var sm = ctrl.layers[1].stateMachine;
+        var states = sm.states.Select(s => s.state).ToArray();
+        var empty = states.FirstOrDefault(s => s.name == "Vacio");
+        var shoot = states.FirstOrDefault(s => s.name == "Disparar");
+        if (empty == null || shoot == null) { Debug.LogError("[Soldado] la capa Arriba no tiene Vacio/Disparar: usa AfterLight > Montar soldado"); return; }
+        var hit = states.FirstOrDefault(s => s.name == "Golpe");
+        if (hit == null) hit = sm.AddState("Golpe", new Vector3(520f, 240f, 0f));
+        hit.motion = clips["Hit_Rifle"];
+        foreach (var old in hit.transitions.ToArray()) hit.RemoveTransition(old);
+        var t = hit.AddTransition(shoot); t.hasExitTime = true; t.exitTime = 0.95f; t.duration = 0.05f;
+        t.AddCondition(AnimatorConditionMode.If, 0, "Disparando");
+        t = hit.AddTransition(empty); t.hasExitTime = true; t.exitTime = 0.95f; t.duration = 0.05f;
+        t.AddCondition(AnimatorConditionMode.IfNot, 0, "Disparando");
+        EditorUtility.SetDirty(ctrl);
     }
 
     // Capa base y velocidades (se puede aplicar sobre el controller existente: no cambia su GUID).

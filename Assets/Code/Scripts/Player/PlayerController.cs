@@ -14,6 +14,12 @@ namespace AfterLight
         [Range(0f, 180f)] public float MaxSprintAngle = 100f;
         [Tooltip("Grados por segundo con que el soldado gira hacia el cursor (0 = al instante). 1080 da media vuelta en 0.17 s")]
         public float TurnSpeed = 1080f;
+        [Tooltip("Metros sobre el pivote (centro de la cápsula) del plano en el que se busca el punto bajo el cursor. " +
+                 "0.37 es la altura de la boca del arma: la bala sale en horizontal a esa altura, así que con el cursor sobre " +
+                 "un enemigo va hacia él aunque la cámara esté inclinada")]
+        public float AimHeight = 0.37f;
+        [Tooltip("Con el cursor a menos de estos metros del soldado no gira: encima de él la dirección saltaría de un lado a otro")]
+        [Min(0f)] public float AimDeadRadius = 0.5f;
         public float Gravity = -20f;
 
         private CharacterController _characterController;
@@ -42,13 +48,13 @@ namespace AfterLight
         public void AimAt(Vector2 screenPosition)
         {
             if (_camera == null) return;
-            var ground = new Plane(Vector3.up, transform.position);
+            var ground = new Plane(Vector3.up, transform.position + Vector3.up * AimHeight);
             Ray ray = _camera.ScreenPointToRay(screenPosition);
             if (!ground.Raycast(ray, out float distance)) return;
 
             Vector3 direction = ray.GetPoint(distance) - transform.position;
             direction.y = 0f;
-            if (direction.sqrMagnitude < 0.01f) return; 
+            if (direction.sqrMagnitude < Mathf.Max(AimDeadRadius * AimDeadRadius, 0.01f)) return;
 
             Quaternion target = Quaternion.LookRotation(direction);
             transform.rotation = TurnSpeed > 0f ? Quaternion.RotateTowards(transform.rotation, target, TurnSpeed * Time.deltaTime) : target;

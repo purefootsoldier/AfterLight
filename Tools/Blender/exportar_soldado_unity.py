@@ -8,6 +8,7 @@
 #   Run_Rifle_v2  Cerberus_Run.blend         arma: Rifle_Run_v2_Attachment
 #   Shoot_Rifle   Cerberus_Shoot.blend       arma: Rifle_Shoot_Attachment
 #   Reload_Rifle  Cerberus_Reload.blend      arma: Rifle_Reload_Attachment, cargador: Cargador_Reload_Attachment
+#   Hit_Rifle     Cerberus_Hit.blend         arma: Rifle_Hit_Attachment (golpe recibido, empieza y acaba en Idle_Aim f1)
 # En el FBX, Rifle_Reference queda como hijo del hueso RightHand, así su ruta es la misma en todas las tomas
 # (.../RightHand/Rifle_Reference/Arma_CERBERUS/Arma_CERBERUS_Cargador) y el rig Generic de Unity la anima.
 import bpy, sys, json
@@ -16,7 +17,8 @@ argv = sys.argv[sys.argv.index("--") + 1:]
 TAKE, OUT = argv[0], argv[1]
 REF_ACT = {"Idle_Rifle": None, "Idle_Aim": "Rifle_Idle_Aim_Attachment", "Walk_Rifle": "Rifle_Walk_Attachment",
            "Run_Rifle_v2": "Rifle_Run_v2_Attachment",
-           "Shoot_Rifle": "Rifle_Shoot_Attachment", "Reload_Rifle": "Rifle_Reload_Attachment"}
+           "Shoot_Rifle": "Rifle_Shoot_Attachment", "Reload_Rifle": "Rifle_Reload_Attachment",
+           "Hit_Rifle": "Rifle_Hit_Attachment"}
 MAG_ACT = {"Reload_Rifle": "Cargador_Reload_Attachment"}
 
 scn = bpy.context.scene

@@ -16,6 +16,9 @@ namespace AfterLight
     //   atrás del margen y qué hacer (volver a un generador operativo o reparar uno). Va por encima de la oscuridad.
     // - Generadores: un rayo sobre cada generador con su distancia, del color de su estado. Si queda fuera de la
     //   pantalla se pega al borde con una flecha hacia él; bajo ataque parpadea.
+    // - Avisos arriba al centro, donde estaba el reloj del Ascendido (que se oculta; su texto se sigue actualizando para
+    //   el resumen de la pausa): «GENERADOR BAJO ATAQUE» (nombre, integridad y distancia) y «SIN MUNICIÓN» (con el
+    //   cargador vacío, mientras se recarga). El generador manda sobre la munición; disparar sin balas sacude el aviso.
     // Lo añade el HUD al empezar y construye sus elementos solo: no hace falta rehacer el prefab del HUD.
     [DefaultExecutionOrder(1000)]       // después de la cámara: los marcadores no tiemblan
     public class RetroalimentacionHUD : MonoBehaviour
@@ -47,6 +50,13 @@ namespace AfterLight
         private RectTransform _alertaRaiz;
         private TMP_Text _alertaTitulo, _alertaDetalle;
         private float _alertaDesde = -1f;
+        private CanvasGroup _aviso;
+        private RectTransform _avisoRaiz;
+        private TMP_Text _avisoAntetitulo, _avisoTitulo, _avisoDetalle;
+        private Image[] _avisoLineas;
+        private int _avisoTipo;              // 0 ninguno, 1 generador, 2 munición
+        private float _avisoDesde = -1f, _sacudirAvisoCentralHasta = -1f;
+        private readonly List<Generador> _atacados = new List<Generador>();
         private TMP_Text _vidaEtiqueta, _bateriaEtiqueta;
         private Image _vidaRelleno;
         private float _destello, _sacudirAvisoHasta = -1f, _parpadeoMunicionHasta = -1f;
@@ -111,6 +121,12 @@ namespace AfterLight
             _vinetaBateria = Capa("VinetaBateria", SpriteVineta(), Color.black);
             _vinetaDano = Capa("VinetaDano", SpriteVineta(), RojoOscuro);
             CrearAlerta();
+            CrearAviso();
+            foreach (var nombre in new[] { "RelojEtiqueta", "Reloj", "RelojFondo", "RelojBarra" })
+            {
+                var r = transform.Find(nombre);
+                if (r != null) r.gameObject.SetActive(false);
+            }
 
             var t = transform;
             _vidaEtiqueta = Buscar<TMP_Text>(t, "VidaEtiqueta");
@@ -145,22 +161,45 @@ namespace AfterLight
             var etiqueta = Buscar<TMP_Text>(transform, "VidaEtiqueta");        // Inter Bold en el HUD
             TMP_FontAsset interBold = etiqueta != null ? etiqueta.font : inter;
 
-            Linea(new Vector2(0f, 74f));
-            Texto("Antetitulo", "ALERTA  ·  LINTERNA", interBold, 16, HUD.Rojo, new Vector2(0f, 52f), 4f);
-            _alertaTitulo = Texto("Titulo", "SIN ENERGÍA", kelly != null ? kelly : inter, 72, HUD.Blanco, new Vector2(0f, 0f), 8f);
-            _alertaDetalle = Texto("Detalle", "", inter, 20, new Color32(0xC9, 0xC9, 0xC9, 0xFF), new Vector2(0f, -52f), 0f);
-            Linea(new Vector2(0f, -76f));
+            Linea(_alertaRaiz, 528f, new Vector2(0f, 74f));
+            Texto(_alertaRaiz, "Antetitulo", "ALERTA  ·  LINTERNA", interBold, 16, HUD.Rojo, new Vector2(0f, 52f), 4f);
+            _alertaTitulo = Texto(_alertaRaiz, "Titulo", "SIN ENERGÍA", kelly != null ? kelly : inter, 72, HUD.Blanco, new Vector2(0f, 0f), 8f);
+            _alertaDetalle = Texto(_alertaRaiz, "Detalle", "", inter, 20, new Color32(0xC9, 0xC9, 0xC9, 0xFF), new Vector2(0f, -52f), 0f);
+            Linea(_alertaRaiz, 528f, new Vector2(0f, -76f));
         }
 
-        private void Linea(Vector2 pos)
+        // Aviso arriba al centro, en el hueco del reloj (que ocupaba de 72 a 141 px desde arriba): generador bajo ataque o
+        // sin munición.
+        private static readonly Vector2 PosAviso = new Vector2(0f, -106f);
+        private void CrearAviso()
         {
-            var r = Hijo(_alertaRaiz, "Linea", new Vector2(528f, 1.5f), pos);
+            _avisoRaiz = new GameObject("AvisoCentral", typeof(RectTransform), typeof(CanvasGroup)).GetComponent<RectTransform>();
+            _avisoRaiz.SetParent(_lienzo, false);
+            _avisoRaiz.anchorMin = _avisoRaiz.anchorMax = new Vector2(0.5f, 1f);
+            _avisoRaiz.anchoredPosition = PosAviso; _avisoRaiz.sizeDelta = new Vector2(900f, 120f);
+            _aviso = _avisoRaiz.GetComponent<CanvasGroup>(); _aviso.alpha = 0f; _aviso.blocksRaycasts = false; _aviso.interactable = false;
+
+            TMP_FontAsset kelly = _hud.Reloj != null ? _hud.Reloj.font : null;
+            TMP_FontAsset inter = _hud.EnlaceTexto != null ? _hud.EnlaceTexto.font : null;
+            var etiqueta = Buscar<TMP_Text>(transform, "VidaEtiqueta");
+            TMP_FontAsset interBold = etiqueta != null ? etiqueta.font : inter;
+
+            _avisoLineas = new[] { Linea(_avisoRaiz, 380f, new Vector2(0f, 52f)), Linea(_avisoRaiz, 380f, new Vector2(0f, -54f)) };
+            _avisoAntetitulo = Texto(_avisoRaiz, "Antetitulo", "", interBold, 14, HUD.Rojo, new Vector2(0f, 34f), 4f);
+            _avisoTitulo = Texto(_avisoRaiz, "Titulo", "", kelly != null ? kelly : inter, 44, HUD.Blanco, new Vector2(0f, 0f), 6f);
+            _avisoDetalle = Texto(_avisoRaiz, "Detalle", "", inter, 18, new Color32(0xC9, 0xC9, 0xC9, 0xFF), new Vector2(0f, -36f), 0f);
+        }
+
+        private Image Linea(RectTransform padre, float ancho, Vector2 pos)
+        {
+            var r = Hijo(padre, "Linea", new Vector2(ancho, 1.5f), pos);
             var img = r.gameObject.AddComponent<Image>(); img.color = HUD.Rojo; img.raycastTarget = false;
+            return img;
         }
 
-        private TMP_Text Texto(string nombre, string texto, TMP_FontAsset fuente, float tam, Color color, Vector2 pos, float espaciado)
+        private TMP_Text Texto(RectTransform padre, string nombre, string texto, TMP_FontAsset fuente, float tam, Color color, Vector2 pos, float espaciado)
         {
-            var t = Hijo(_alertaRaiz, nombre, new Vector2(900f, tam * 1.25f), pos).gameObject.AddComponent<TextMeshProUGUI>();
+            var t = Hijo(padre, nombre, new Vector2(900f, tam * 1.25f), pos).gameObject.AddComponent<TextMeshProUGUI>();
             if (fuente != null) t.font = fuente;
             t.text = texto; t.fontSize = tam; t.color = color; t.characterSpacing = espaciado;
             t.alignment = TextAlignmentOptions.Center; t.textWrappingMode = TextWrappingModes.NoWrap; t.raycastTarget = false;
@@ -216,6 +255,7 @@ namespace AfterLight
         private void AlDispararSinBalas()
         {
             _sacudirAvisoHasta = Time.unscaledTime + 0.25f;
+            _sacudirAvisoCentralHasta = Time.unscaledTime + 0.25f;
             _parpadeoMunicionHasta = Time.unscaledTime + 0.3f;
         }
 
@@ -225,6 +265,7 @@ namespace AfterLight
             ActualizarDano();
             ActualizarRecarga();
             ActualizarBateria();
+            ActualizarAviso();
             ActualizarMarcadores();
         }
 
@@ -309,6 +350,52 @@ namespace AfterLight
             string accion = hayGenerador ? "Vuelve a un generador operativo para recargar" : "Repara un generador para recargar";
             float resto = _bateria.GraceRemaining;
             _alertaDetalle.text = resto >= 0f ? $"{accion}  ·  <color=#FF5964>{resto:0.0} s</color>" : accion;
+        }
+
+        private void ActualizarAviso()
+        {
+            if (_aviso == null) return;
+            _atacados.Clear();
+            foreach (var g in Generador.Todos) if (g.BajoAtaque) _atacados.Add(g);
+            bool sinBalas = _combate != null && _combate.Ammo <= 0;
+            int tipo = Juego.PartidaTerminada ? 0 : _atacados.Count > 0 ? 1 : sinBalas ? 2 : 0;
+
+            if (tipo == 0) { _avisoDesde = -1f; _aviso.alpha = Mathf.MoveTowards(_aviso.alpha, 0f, Time.unscaledDeltaTime * 5f); return; }
+            if (tipo != _avisoTipo || _avisoDesde < 0f) { _avisoTipo = tipo; _avisoDesde = Time.unscaledTime; }
+            float t = Time.unscaledTime - _avisoDesde;
+            _aviso.alpha = Mathf.Clamp01(t * 8f);
+            _avisoRaiz.localScale = Vector3.one * Mathf.Lerp(1.12f, 1f, Mathf.Clamp01(t * 6f));
+            float sacudida = Time.unscaledTime < _sacudirAvisoCentralHasta ? Mathf.Sin(Time.unscaledTime * 80f) * 6f : 0f;
+            _avisoRaiz.anchoredPosition = PosAviso + new Vector2(sacudida, 0f);
+
+            Color acento;
+            if (tipo == 1)
+            {
+                acento = HUD.Rojo;
+                _avisoAntetitulo.text = "ALERTA  ·  GENERADOR";
+                _avisoTitulo.text = _atacados.Count > 1 ? "GENERADORES BAJO ATAQUE" : "GENERADOR BAJO ATAQUE";
+                _avisoTitulo.color = Color.Lerp(HUD.Blanco, HUD.Rojo, 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 6f));
+                Vector3 jugador = _combate != null ? _combate.transform.position : Vector3.zero;
+                var partes = new List<string>();
+                foreach (var g in _atacados)
+                {
+                    Vector3 d = g.transform.position - jugador; d.y = 0f;
+                    partes.Add($"{g.Nombre}  <color=#FF5964>{Mathf.CeilToInt(g.Fraccion * 100f)} %</color>  ·  {d.magnitude:0} m");
+                }
+                _avisoDetalle.text = string.Join("     ", partes);
+            }
+            else
+            {
+                acento = HUD.Ambar;
+                _avisoAntetitulo.text = "AVISO  ·  ARMA";
+                _avisoTitulo.text = "SIN MUNICIÓN";
+                _avisoTitulo.color = HUD.Blanco;
+                _avisoDetalle.text = _combate.IsReloading
+                    ? $"Recargando  ·  <color=#F2B85B>{_combate.ReloadProgress * 100f:0} %</color>"
+                    : "Pulsa <color=#F2B85B>R</color> para recargar";
+            }
+            _avisoAntetitulo.color = acento;
+            foreach (var l in _avisoLineas) l.color = acento;
         }
 
         private void ActualizarMarcadores()

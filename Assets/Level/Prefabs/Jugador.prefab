@@ -629,7 +629,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::AfterLight.PlayerController
   MovementSpeed: 5
-  WalkSpeed: 1.4
+  WalkSpeed: 1.8
   MaxSprintAngle: 100
   TurnSpeed: 1080
   Gravity: -20

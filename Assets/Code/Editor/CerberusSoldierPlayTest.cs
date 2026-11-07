@@ -94,7 +94,7 @@ public static class CerberusSoldierPlayTest
         bool fire = t >= 3.0f && t < 4.5f || t >= 7.3f && t < 8.3f;
         bool r = t >= 4.7f && t < 4.8f;
         var keys = new System.Collections.Generic.List<Key>();
-        if (w) { keys.Add(Key.W); keys.Add(Key.LeftShift); }   // corre (Sprint); sin Shift camina
+        if (w) keys.Add(Key.W);   // corre (por defecto); con Shift caminaría
         if (r) keys.Add(Key.R);
         InputSystem.QueueStateEvent(_kb, new KeyboardState(keys.ToArray()));
         // Apunta hacia delante de la cámara del juego para que corra mirando adonde va.

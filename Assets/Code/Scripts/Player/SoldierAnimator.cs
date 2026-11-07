@@ -3,7 +3,7 @@ using UnityEngine;
 namespace AfterLight
 {
     // Pasa el estado del jugador al Animator del soldado (Cerberus_Soldier.controller):
-    // Speed = velocidad horizontal (m/s), Disparando mientras dispara, Recargar al empezar a recargar.
+    // Speed = velocidad horizontal en la escala de los clips (ver ClipSpeed), Disparando mientras dispara, Recargar al empezar a recargar.
     // La capa "Arriba" (torso y arma) solo pesa mientras dispara, recarga o acusa un golpe; el resto del tiempo manda la carrera.
     // Golpe: con cada daño de Health (que no mate) se lanza Hit_Rifle en esa capa; empieza y acaba en la pose de apuntar,
     // así que encaja con el disparo y se ve también corriendo. No interrumpe la recarga.
@@ -27,6 +27,8 @@ namespace AfterLight
         public float ReloadBlendSpeed = 7f;
         [Tooltip("Segundos mínimos entre dos golpes: con daño continuo no se reinicia a cada fotograma")]
         public float MinHitInterval = 0.25f;
+        // El jugador puede ir a otras velocidades (PlayerController.WalkSpeed / MovementSpeed, la mejora de velocidad):
+        // Speed se pasa al blend tree en la escala de los clips y VelLocomocion acelera el ciclo para que los pies no patinen.
         [Tooltip("Velocidad (m/s) del clip de caminar en el blend tree")] public float WalkSpeed = 1.4f;
         [Tooltip("Velocidad (m/s) del clip de carrera en el blend tree")] public float RunSpeed = 5f;
         public bool LeftHandIK = true;
@@ -47,6 +49,9 @@ namespace AfterLight
         private float _lastShotSeen = float.NegativeInfinity;
 
         private CharacterController _characterController;
+        private PlayerController _player;
+        private float _speed;          // velocidad horizontal real, suavizada
+        private float _cycleRate = 1f; // ritmo del ciclo de piernas (VelLocomocion, sin el signo de marcha atrás)
         private PlayerCombat _combat;
         private Health _health;
         private float _hitStart = float.NegativeInfinity;
@@ -65,6 +70,7 @@ namespace AfterLight
         private void Awake()
         {
             _characterController = GetComponent<CharacterController>();
+            _player = GetComponent<PlayerController>();
             _combat = GetComponent<PlayerCombat>();
             _health = GetComponent<Health>();
             if (Anim == null) Anim = GetComponentInChildren<Animator>();
@@ -120,7 +126,8 @@ namespace AfterLight
 
             Vector3 velocity = _characterController.velocity;
             velocity.y = 0f;
-            Anim.SetFloat(SpeedId, velocity.magnitude, 0.08f, Time.deltaTime);
+            _speed = Mathf.Lerp(_speed, velocity.magnitude, 1f - Mathf.Exp(-Time.deltaTime / 0.08f));
+            Anim.SetFloat(SpeedId, ClipSpeed(_speed, out _cycleRate));
 
             bool shooting = false, reloading = false;
             if (_combat != null) reloading = _combat.IsReloading;
@@ -179,10 +186,29 @@ namespace AfterLight
             _legTurn = Mathf.MoveTowards(_legTurn, turnTarget, LegTurnSpeed * Time.deltaTime);
 
             if (!_hasLocoSpeed) return;
-            // Por debajo de la velocidad de caminar el ciclo se frena en proporción, así los pies no patinan.
-            float speed = Anim.GetFloat(SpeedId);
-            float rate = speed < WalkSpeed ? Mathf.Max(speed / WalkSpeed, 0.25f) : 1f;
-            Anim.SetFloat(LocoSpeedId, _backwards ? -rate : rate);
+            Anim.SetFloat(LocoSpeedId, _backwards ? -_cycleRate : _cycleRate);
+        }
+
+        // Pasa la velocidad real a la escala del blend tree: la de caminar del jugador cae en el clip de caminar y la de correr
+        // en el de carrera. rate es cuánto acelerar el ciclo para que los pies avancen lo mismo que el cuerpo; por debajo
+        // de caminar el ciclo se frena en proporción.
+        private float ClipSpeed(float speed, out float rate)
+        {
+            float walk = _player != null ? Mathf.Max(_player.WalkSpeed, 0.1f) : WalkSpeed;
+            float run = _player != null ? Mathf.Max(_player.MovementSpeed, walk + 0.1f) : RunSpeed;
+            if (speed <= walk)
+            {
+                rate = Mathf.Max(speed / WalkSpeed, 0.25f);
+                return speed * WalkSpeed / walk;
+            }
+            if (speed >= run)
+            {
+                rate = speed / RunSpeed;
+                return RunSpeed;
+            }
+            float t = (speed - walk) / (run - walk);
+            rate = Mathf.Lerp(walk / WalkSpeed, run / RunSpeed, t);
+            return Mathf.Lerp(WalkSpeed, RunSpeed, t);
         }
 
         private void LateUpdate()

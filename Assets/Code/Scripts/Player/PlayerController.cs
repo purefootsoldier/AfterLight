@@ -6,11 +6,11 @@ namespace AfterLight
     [RequireComponent(typeof(CharacterController))]
     public class PlayerController : MonoBehaviour
     {
-        [Tooltip("Propuesta: velocidad al correr (manteniendo Sprint)")] public float MovementSpeed = 5f;
-        [Tooltip("Propuesta: velocidad al caminar, la de por defecto. La animación de caminar está hecha para 1.4 m/s; con otro valor los pies patinan")]
-        public float WalkSpeed = 1.4f;
+        [Tooltip("Velocidad al correr, la de por defecto (Shift para caminar). La sube la mejora de velocidad")] public float MovementSpeed = 5f;
+        [Tooltip("Velocidad al caminar (disparando, hacia atrás o con Shift). SoldierAnimator acelera la animación para que los pies no patinen")]
+        public float WalkSpeed = 1.8f;
         [Tooltip("Ángulo máximo (grados) entre hacia donde mira el soldado y hacia donde se mueve para poder correr. " +
-                 "Con más ángulo camina aunque se mantenga Sprint: no se corre hacia atrás. 100 deja correr de lado")]
+                 "Con más ángulo camina aunque vaya corriendo: no se corre hacia atrás. 100 deja correr de lado")]
         [Range(0f, 180f)] public float MaxSprintAngle = 100f;
         [Tooltip("Grados por segundo con que el soldado gira hacia el cursor (0 = al instante). 1080 da media vuelta en 0.17 s")]
         public float TurnSpeed = 1080f;

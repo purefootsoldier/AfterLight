@@ -457,10 +457,22 @@ MonoBehaviour:
   GuionDer: {fileID: 1099769748}
   FuenteNormal: {fileID: 11400000, guid: b6ecaf863411340459bca4055ba161bd, type: 2}
   FuenteSeleccionada: {fileID: 11400000, guid: e44aa34786c957743a024b43c9a023e2, type: 2}
-  Habilitada: 0
+  Habilitada: 1
   AlElegir:
     m_PersistentCalls:
-      m_Calls: []
+      m_Calls:
+      - m_Target: {fileID: 468226854}
+        m_TargetAssemblyTypeName: AfterLight.MenuPrincipal, Assembly-CSharp
+        m_MethodName: AbrirCreditos
+        m_Mode: 0
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: 
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument: 
+          m_BoolArgument: 0
+        m_CallState: 2
 --- !u!224 &430974621
 RectTransform:
   m_ObjectHideFlags: 0
@@ -649,6 +661,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 312671c72f83a1741a2de0000ce177b2, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::AfterLight.MenuPrincipal
+  Lista: {fileID: 468226853}
 --- !u!114 &468226855
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -708,7 +721,7 @@ Canvas:
   m_SortingBucketNormalizedSize: 0
   m_VertexColorAlwaysGammaSpace: 0
   m_UseReflectionProbes: 0
-  m_AdditionalShaderChannelsFlag: 0
+  m_AdditionalShaderChannelsFlag: 25
   m_UpdateRectTransformForStandalone: 0
   m_SortingLayerID: 0
   m_SortingOrder: 0
@@ -818,7 +831,7 @@ MonoBehaviour:
   m_fontMaterials: []
   m_fontColor32:
     serializedVersion: 2
-    rgba: 4294967295
+    rgba: 3435776457
   m_fontColor: {r: 0.7882353, g: 0.7882353, b: 0.7882353, a: 0.8}
   m_enableVertexGradient: 0
   m_colorMode: 3
@@ -1105,7 +1118,7 @@ MonoBehaviour:
   m_fontMaterials: []
   m_fontColor32:
     serializedVersion: 2
-    rgba: 4294967295
+    rgba: 3435776457
   m_fontColor: {r: 0.7882353, g: 0.7882353, b: 0.7882353, a: 0.8}
   m_enableVertexGradient: 0
   m_colorMode: 3
@@ -1866,7 +1879,7 @@ MonoBehaviour:
   m_fontMaterials: []
   m_fontColor32:
     serializedVersion: 2
-    rgba: 4294967295
+    rgba: 4287269514
   m_fontColor: {r: 0.5411765, g: 0.5411765, b: 0.5411765, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
@@ -1879,7 +1892,7 @@ MonoBehaviour:
   m_spriteAsset: {fileID: 0}
   m_tintAllSprites: 0
   m_StyleSheet: {fileID: 0}
-  m_TextStyleHashCode: 0
+  m_TextStyleHashCode: -1183493901
   m_overrideHtmlColors: 0
   m_faceColor:
     serializedVersion: 2
@@ -2802,8 +2815,8 @@ MonoBehaviour:
   m_fontMaterials: []
   m_fontColor32:
     serializedVersion: 2
-    rgba: 4294967295
-  m_fontColor: {r: 0.5411765, g: 0.5411765, b: 0.5411765, a: 0.33333334}
+    rgba: 1435142794
+  m_fontColor: {r: 0.7882353, g: 0.7882353, b: 0.7882353, a: 0.8}
   m_enableVertexGradient: 0
   m_colorMode: 3
   m_fontColorGradient:
@@ -2939,8 +2952,8 @@ MonoBehaviour:
   m_fontMaterials: []
   m_fontColor32:
     serializedVersion: 2
-    rgba: 4294967295
-  m_fontColor: {r: 0.5411765, g: 0.5411765, b: 0.5411765, a: 0.33333334}
+    rgba: 1435142794
+  m_fontColor: {r: 0.7882353, g: 0.7882353, b: 0.7882353, a: 0.8}
   m_enableVertexGradient: 0
   m_colorMode: 3
   m_fontColorGradient:
@@ -3068,7 +3081,7 @@ MonoBehaviour:
   m_fontMaterials: []
   m_fontColor32:
     serializedVersion: 2
-    rgba: 4294967295
+    rgba: 4287269514
   m_fontColor: {r: 0.5411765, g: 0.5411765, b: 0.5411765, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
@@ -3081,7 +3094,7 @@ MonoBehaviour:
   m_spriteAsset: {fileID: 0}
   m_tintAllSprites: 0
   m_StyleSheet: {fileID: 0}
-  m_TextStyleHashCode: 0
+  m_TextStyleHashCode: -1183493901
   m_overrideHtmlColors: 0
   m_faceColor:
     serializedVersion: 2
@@ -3205,7 +3218,7 @@ MonoBehaviour:
   m_fontMaterials: []
   m_fontColor32:
     serializedVersion: 2
-    rgba: 4294967295
+    rgba: 4293192428
   m_fontColor: {r: 0.9254902, g: 0.91764706, b: 0.89411765, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
@@ -3218,7 +3231,7 @@ MonoBehaviour:
   m_spriteAsset: {fileID: 0}
   m_tintAllSprites: 0
   m_StyleSheet: {fileID: 0}
-  m_TextStyleHashCode: 0
+  m_TextStyleHashCode: -1183493901
   m_overrideHtmlColors: 0
   m_faceColor:
     serializedVersion: 2
@@ -3314,10 +3327,22 @@ MonoBehaviour:
   GuionDer: {fileID: 997301409}
   FuenteNormal: {fileID: 11400000, guid: b6ecaf863411340459bca4055ba161bd, type: 2}
   FuenteSeleccionada: {fileID: 11400000, guid: e44aa34786c957743a024b43c9a023e2, type: 2}
-  Habilitada: 0
+  Habilitada: 1
   AlElegir:
     m_PersistentCalls:
-      m_Calls: []
+      m_Calls:
+      - m_Target: {fileID: 468226854}
+        m_TargetAssemblyTypeName: AfterLight.MenuPrincipal, Assembly-CSharp
+        m_MethodName: AbrirOpciones
+        m_Mode: 0
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: 
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument: 
+          m_BoolArgument: 0
+        m_CallState: 2
 --- !u!224 &2047904442
 RectTransform:
   m_ObjectHideFlags: 0

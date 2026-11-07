@@ -5,7 +5,7 @@ using UnityEngine.SceneManagement;
 
 namespace AfterLight
 {
-    // Pausa «Sistema en espera»: ESC (o Start en el mando) detiene la partida. Reanudar, Opciones (aún sin pantalla),
+    // Pausa «Sistema en espera»: ESC (o Start en el mando) detiene la partida. Reanudar, Opciones,
     // Reiniciar partida y Abandonar sistema; las dos últimas piden confirmación. El resumen sale del HUD.
     public class MenuPausa : MonoBehaviour
     {
@@ -24,6 +24,8 @@ namespace AfterLight
             if (!tecla) return;
             // ESC en el diálogo solo lo cancela (lo maneja el diálogo), aunque se haya cerrado en este mismo fotograma
             if (Dialogo != null && (Dialogo.Abierto || Dialogo.FrameCerrado == Time.frameCount)) return;
+            // Igual con Opciones: su ESC solo la cierra y vuelve a la pausa.
+            if (PantallaOpciones.Abierta != null || PantallaOpciones.FrameCerrado == Time.frameCount) return;
             if (Panel.activeSelf) Reanudar(); else Abrir();
         }
 
@@ -39,6 +41,12 @@ namespace AfterLight
             if (Dialogo != null && Dialogo.Abierto) Dialogo.Cancelar();
             Panel.SetActive(false);
             Juego.Pausar(false);
+        }
+
+        public void AbrirOpciones()
+        {
+            Lista.enabled = false;
+            PantallaOpciones.Abrir(() => { if (Lista != null) Lista.enabled = true; });
         }
 
         public void ReiniciarPartida() => Confirmar("¿REINICIAR LA PARTIDA?", "Se perderán el tiempo, las mejoras y los cristales.", "REINICIAR",

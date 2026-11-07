@@ -21,6 +21,8 @@ namespace AfterLight
         public static readonly Color ColorDeshabilitada = new Color32(0x8A, 0x8A, 0x8A, 0x55);
 
         internal ListaOpciones Lista;
+        // Para opciones sueltas, sin ListaOpciones (Volver en Opciones): quién se entera de que el mouse pasó encima.
+        public System.Action<OpcionMenu> AlPasar;
 
         public void MostrarSeleccion(bool seleccionada)
         {
@@ -38,12 +40,16 @@ namespace AfterLight
 
         public void OnPointerEnter(PointerEventData eventData)
         {
-            if (Habilitada && Lista != null) Lista.Seleccionar(this);
+            if (!Habilitada) return;
+            if (Lista != null) Lista.Seleccionar(this);
+            else AlPasar?.Invoke(this);
         }
 
         public void OnPointerClick(PointerEventData eventData)
         {
-            if (Habilitada && Lista != null) Lista.Elegir(this);
+            if (!Habilitada) return;
+            if (Lista != null) Lista.Elegir(this);
+            else if (AlPasar != null) AlElegir.Invoke();
         }
     }
 }

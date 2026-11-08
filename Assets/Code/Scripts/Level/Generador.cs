@@ -11,6 +11,8 @@ namespace AfterLight
     // - Operativo: da luz y recarga la batería del soldado cercano (BatterySystem). Los infectados pueden dañarlo.
     //   Mientras recibe golpes está «bajo ataque» (baliza, fila del HUD con marco rojo y aviso de Enlace).
     // - Con la integridad a cero queda destruido: pierde la luz y la recarga hasta repararlo, sin provocar derrota.
+    // - Tras dejarlo operativo o con la integridad llena no se puede volver a reparar durante EnfriamientoReparacion
+    //   segundos: así el soldado tiene que ir rotando entre generadores en vez de quedarse junto a uno.
     // Las balas del soldado no lo dañan: no es IDamageable; solo los enemigos llaman a RecibirDano.
     // Los valores son propuestas: el GDD los deja «por definir».
     [RequireComponent(typeof(GeneratorVisuals))]
@@ -25,6 +27,8 @@ namespace AfterLight
         public float IntegridadMaxima = 100f;
         [Tooltip("Segundos invulnerable al completar la reparación")] public float InvulnerabilidadTrasReparar = 3f;
         [Tooltip("Segundos que sigue «bajo ataque» después del último golpe")] public float SegundosBajoAtaque = 2.5f;
+        [Tooltip("Propuesta: segundos sin poder volver a repararlo después de dejarlo operativo o con la integridad llena")]
+        public float EnfriamientoReparacion = 20f;
 
         [Header("Sonido")]
         [Tooltip("Zumbido en bucle mientras está operativo")] public AudioClip SonidoZumbido;
@@ -46,6 +50,11 @@ namespace AfterLight
         public bool Operativo => Estado == EstadoGenerador.Operativo;
         public bool BajoAtaque => Operativo && Time.time < _ataqueHasta;
         public bool Invulnerable => Time.time < _invulnerableHasta;
+        // No admite reparación todavía (ver EnfriamientoReparacion).
+        public bool EnEnfriamiento => Time.time < _enfriamientoHasta;
+        public float EnfriamientoRestante => Mathf.Max(0f, _enfriamientoHasta - Time.time);
+        // 0 a 1: cuánto falta del enfriamiento (1 = recién empezado).
+        public float FraccionEnfriamiento => EnfriamientoReparacion > 0f ? EnfriamientoRestante / EnfriamientoReparacion : 0f;
         public bool NecesitaReparacion => !Operativo || Integridad < IntegridadMaxima;
         // 0 a 1: integridad si está operativo, avance de la reparación si no.
         public float Fraccion => Operativo ? Integridad / IntegridadMaxima : Progreso / ReparacionNecesaria;
@@ -55,6 +64,7 @@ namespace AfterLight
         private Collider[] _colisiones;
         private Collider _trigger;
         private float _ataqueHasta = float.NegativeInfinity, _invulnerableHasta = float.NegativeInfinity, _avisoHasta = float.NegativeInfinity;
+        private float _enfriamientoHasta = float.NegativeInfinity;
         private GeneratorVisualState _estadoVisual = (GeneratorVisualState)(-1);
         private float _fraccionVisual = -1f;
         private bool _ataqueVisual;
@@ -88,13 +98,14 @@ namespace AfterLight
         }
 
         // Repara (si está averiado o destruido) o restaura integridad (si está operativo). Devuelve true si con estos
-        // puntos queda operativo de nuevo.
+        // puntos queda operativo de nuevo. En enfriamiento no hace nada.
         public bool Reparar(float puntos)
         {
-            if (puntos <= 0f) return false;
+            if (puntos <= 0f || EnEnfriamiento) return false;
             if (Operativo)
             {
                 Integridad = Mathf.Min(IntegridadMaxima, Integridad + puntos);
+                if (Integridad >= IntegridadMaxima) EmpezarEnfriamiento();
                 return false;
             }
             Progreso = Mathf.Min(ReparacionNecesaria, Progreso + puntos);
@@ -108,10 +119,13 @@ namespace AfterLight
             Progreso = 0f;
             _invulnerableHasta = Time.time + InvulnerabilidadTrasReparar;
             _ataqueHasta = float.NegativeInfinity;
+            EmpezarEnfriamiento();
             Avisar($"{Nombre} operativo.");
             Reparado?.Invoke(this);
             return true;
         }
+
+        private void EmpezarEnfriamiento() => _enfriamientoHasta = Time.time + EnfriamientoReparacion;
 
         public void RecibirDano(float dano)
         {

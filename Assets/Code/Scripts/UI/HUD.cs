@@ -129,6 +129,15 @@ namespace AfterLight
             if (g.BarraImagen) g.BarraImagen.color = estado == EstadoGenerador.Reparando ? Rosa : Blanco;
         }
 
+        // Enfriamiento de reparación: la fila añade los segundos que faltan junto al porcentaje (en gris). Llamar después
+        // de SetGenerador, que reescribe el porcentaje.
+        public void SetGeneradorEnfriamiento(int indice, float segundos)
+        {
+            if (Generadores == null || indice < 0 || indice >= Generadores.Length || segundos <= 0f) return;
+            var g = Generadores[indice];
+            if (g.Porcentaje) g.Porcentaje.text += $"  <color=#{ColorUtility.ToHtmlStringRGB(Gris)}>· {Mathf.CeilToInt(segundos)} s</color>";
+        }
+
         // GDD: bajo ataque, texto y rayo rojos y la fila con marco rojo.
         public void SetGeneradorBajoAtaque(int indice, bool bajoAtaque)
         {

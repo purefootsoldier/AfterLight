@@ -13,6 +13,7 @@ namespace AfterLight
     // - Con la integridad a cero queda destruido: pierde la luz y la recarga hasta repararlo, sin provocar derrota.
     // - Tras dejarlo operativo o con la integridad llena no se puede volver a reparar durante EnfriamientoReparacion
     //   segundos: así el soldado tiene que ir rotando entre generadores en vez de quedarse junto a uno.
+    // - Si lo destruyen, el enfriamiento es más largo (EnfriamientoTrasDestruccion): perder un generador cuesta.
     // Las balas del soldado no lo dañan: no es IDamageable; solo los enemigos llaman a RecibirDano.
     // Los valores son propuestas: el GDD los deja «por definir».
     [RequireComponent(typeof(GeneratorVisuals))]
@@ -29,6 +30,8 @@ namespace AfterLight
         [Tooltip("Segundos que sigue «bajo ataque» después del último golpe")] public float SegundosBajoAtaque = 2.5f;
         [Tooltip("Propuesta: segundos sin poder volver a repararlo después de dejarlo operativo o con la integridad llena")]
         public float EnfriamientoReparacion = 20f;
+        [Tooltip("Propuesta: segundos sin poder empezar a repararlo después de que lo destruyan")]
+        public float EnfriamientoTrasDestruccion = 60f;
 
         [Header("Sonido")]
         [Tooltip("Zumbido en bucle mientras está operativo")] public AudioClip SonidoZumbido;
@@ -54,7 +57,7 @@ namespace AfterLight
         public bool EnEnfriamiento => Time.time < _enfriamientoHasta;
         public float EnfriamientoRestante => Mathf.Max(0f, _enfriamientoHasta - Time.time);
         // 0 a 1: cuánto falta del enfriamiento (1 = recién empezado).
-        public float FraccionEnfriamiento => EnfriamientoReparacion > 0f ? EnfriamientoRestante / EnfriamientoReparacion : 0f;
+        public float FraccionEnfriamiento => _enfriamientoDuracion > 0f ? EnfriamientoRestante / _enfriamientoDuracion : 0f;
         public bool NecesitaReparacion => !Operativo || Integridad < IntegridadMaxima;
         // 0 a 1: integridad si está operativo, avance de la reparación si no.
         public float Fraccion => Operativo ? Integridad / IntegridadMaxima : Progreso / ReparacionNecesaria;
@@ -64,7 +67,7 @@ namespace AfterLight
         private Collider[] _colisiones;
         private Collider _trigger;
         private float _ataqueHasta = float.NegativeInfinity, _invulnerableHasta = float.NegativeInfinity, _avisoHasta = float.NegativeInfinity;
-        private float _enfriamientoHasta = float.NegativeInfinity;
+        private float _enfriamientoHasta = float.NegativeInfinity, _enfriamientoDuracion;
         private GeneratorVisualState _estadoVisual = (GeneratorVisualState)(-1);
         private float _fraccionVisual = -1f;
         private bool _ataqueVisual;
@@ -105,7 +108,7 @@ namespace AfterLight
             if (Operativo)
             {
                 Integridad = Mathf.Min(IntegridadMaxima, Integridad + puntos);
-                if (Integridad >= IntegridadMaxima) EmpezarEnfriamiento();
+                if (Integridad >= IntegridadMaxima) EmpezarEnfriamiento(EnfriamientoReparacion);
                 return false;
             }
             Progreso = Mathf.Min(ReparacionNecesaria, Progreso + puntos);
@@ -119,13 +122,17 @@ namespace AfterLight
             Progreso = 0f;
             _invulnerableHasta = Time.time + InvulnerabilidadTrasReparar;
             _ataqueHasta = float.NegativeInfinity;
-            EmpezarEnfriamiento();
+            EmpezarEnfriamiento(EnfriamientoReparacion);
             Avisar($"{Nombre} operativo.");
             Reparado?.Invoke(this);
             return true;
         }
 
-        private void EmpezarEnfriamiento() => _enfriamientoHasta = Time.time + EnfriamientoReparacion;
+        private void EmpezarEnfriamiento(float segundos)
+        {
+            _enfriamientoDuracion = segundos;
+            _enfriamientoHasta = Time.time + segundos;
+        }
 
         public void RecibirDano(float dano)
         {
@@ -141,7 +148,8 @@ namespace AfterLight
             if (Integridad > 0f) return;
             Estado = EstadoGenerador.Destruido;
             Progreso = 0f;
-            Avisar($"{Nombre} destruido. Sin él no hay recarga en la zona.");
+            EmpezarEnfriamiento(EnfriamientoTrasDestruccion);
+            Avisar($"{Nombre} destruido. Sin él no hay recarga en la zona. Reparable en {Mathf.CeilToInt(EnfriamientoTrasDestruccion)} s.");
             Destruido?.Invoke(this);
         }
 
@@ -183,6 +191,7 @@ namespace AfterLight
             var estado = Estado == EstadoGenerador.Destruido && Progreso > 0f ? EstadoGenerador.Reparando : Estado;
             if (FilaHUD < hud.EstadosGenerador.Length) hud.EstadosGenerador[FilaHUD] = estado;
             hud.SetGenerador(FilaHUD, Nombre, estado, Mathf.FloorToInt(Fraccion * 100f + 0.001f));
+            hud.SetGeneradorEnfriamiento(FilaHUD, EnfriamientoRestante);
             hud.SetGeneradorBajoAtaque(FilaHUD, BajoAtaque);
         }
 

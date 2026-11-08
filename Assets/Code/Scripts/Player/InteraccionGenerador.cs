@@ -63,7 +63,7 @@ namespace AfterLight
             float min = float.PositiveInfinity;
             foreach (var g in Generador.Todos)
             {
-                if (!g.NecesitaReparacion) continue;
+                if (!g.NecesitaReparacion && !g.EnEnfriamiento) continue;     // en enfriamiento avisa cuánto falta
                 var zona = g.ZonaInteraccion;
                 zona.Expand(new Vector3(Margen * 2f, 2f, Margen * 2f));
                 if (!zona.Contains(transform.position)) continue;

@@ -170,6 +170,36 @@ MonoBehaviour:
   - {fileID: 6454980406311104586}
   FlashColor: {r: 1, g: 1, b: 1, a: 1}
   FlashTime: 0.08
+  DebilitadaEmision: {r: 9, g: 8.5, b: 10, a: 1}
+  DebilitadaPulso: 5
+  SonidoDano:
+    Clips:
+    - {fileID: 8300000, guid: 5b208602cfd040949ab481b84dca7234, type: 3}
+    - {fileID: 8300000, guid: d1119c2ee348caa4a8f6baeea13c5503, type: 3}
+    - {fileID: 8300000, guid: af3c1dfeee21fc7488f69bc1fcc3bd63, type: 3}
+    - {fileID: 8300000, guid: 6276c4184df1c1c428d124c61016a65b, type: 3}
+    - {fileID: 8300000, guid: 5d53619308732d8448d615b4855c0e9a, type: 3}
+    Volumen: 0.8
+    VariacionTono: 0.08
+  SonidoVoz:
+    Clips:
+    - {fileID: 8300000, guid: bb61016d183961a46805f97e046cafbf, type: 3}
+    - {fileID: 8300000, guid: 356202ddf387cb749be88504a5d3b76e, type: 3}
+    - {fileID: 8300000, guid: 5a8da8d0a61db1b4bbb9e0965afda982, type: 3}
+    - {fileID: 8300000, guid: 58c4444120ec44e4d8c8c8b501a70b15, type: 3}
+    - {fileID: 8300000, guid: 576736ec2867d8a4dbd3b16cdbf6b44b, type: 3}
+    - {fileID: 8300000, guid: ba2dbbcd0447a1a4a84880412d38a3ad, type: 3}
+    - {fileID: 8300000, guid: ac9db7651c6bd0d42bf45f74902f08c5, type: 3}
+    Volumen: 0.6
+    VariacionTono: 0.1
+  IntervaloVoz: {x: 4, y: 9}
+  SonidoPasos:
+    Clips:
+    - {fileID: 8300000, guid: 9f4de2f7143a56048a9d1999cbb1b4ed, type: 3}
+    - {fileID: 8300000, guid: 055d1692bacaaba4588a58168f82dc91, type: 3}
+    Volumen: 0.5
+    VariacionTono: 0.08
+  DistanciaSonido: 18
   Animator: {fileID: 2576624203879221446}
 --- !u!1 &8023426282323514951
 GameObject:

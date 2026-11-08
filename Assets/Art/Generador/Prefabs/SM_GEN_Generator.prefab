@@ -139,6 +139,15 @@ MonoBehaviour:
   IntegridadMaxima: 100
   InvulnerabilidadTrasReparar: 3
   SegundosBajoAtaque: 2.5
+  SonidoZumbido: {fileID: 8300000, guid: 77f01cbee50b0bc4d8d335a67480a84d, type: 3}
+  VolumenZumbido: 0.35
+  SonidoDano:
+    Clips:
+    - {fileID: 8300000, guid: 2268ebb2b4394ad45a4f1f4c0dde91fe, type: 3}
+    - {fileID: 8300000, guid: aa24908c5aebe6c42989cd203fad3b27, type: 3}
+    Volumen: 0.9
+    VariacionTono: 0.08
+  DistanciaSonido: 14
   RadioRecarga: 5
   VelocidadRecarga: 10
 --- !u!1 &3728523937936357910 stripped

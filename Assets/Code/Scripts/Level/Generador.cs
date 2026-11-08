@@ -26,6 +26,13 @@ namespace AfterLight
         [Tooltip("Segundos invulnerable al completar la reparación")] public float InvulnerabilidadTrasReparar = 3f;
         [Tooltip("Segundos que sigue «bajo ataque» después del último golpe")] public float SegundosBajoAtaque = 2.5f;
 
+        [Header("Sonido")]
+        [Tooltip("Zumbido en bucle mientras está operativo")] public AudioClip SonidoZumbido;
+        [Range(0f, 1f)] public float VolumenZumbido = 0.35f;
+        [Tooltip("Al recibir un golpe (GDD: avisa que un generador está recibiendo daño)")]
+        public GrupoSonido SonidoDano = new GrupoSonido();
+        [Tooltip("Metros a los que deja de oírse")] public float DistanciaSonido = 14f;
+
         [Header("Beneficios")]
         [Tooltip("Metros dentro de los que recarga la batería del soldado")] public float RadioRecarga = 5f;
         [Tooltip("Energía por segundo que recarga (la batería tiene 100)")] public float VelocidadRecarga = 10f;
@@ -51,6 +58,7 @@ namespace AfterLight
         private GeneratorVisualState _estadoVisual = (GeneratorVisualState)(-1);
         private float _fraccionVisual = -1f;
         private bool _ataqueVisual;
+        private AudioSource _fuente, _fuenteZumbido;
 
         private void Awake()
         {
@@ -60,6 +68,14 @@ namespace AfterLight
             _colisiones = Array.FindAll(todos, c => !c.isTrigger);
             _trigger = Array.Find(todos, c => c.isTrigger && c.name.StartsWith("TRG_"));
             if (OperativoAlEmpezar) { Estado = EstadoGenerador.Operativo; Integridad = IntegridadMaxima; }
+            _fuente = Sonido.CrearFuente3D(gameObject, DistanciaSonido);
+            if (SonidoZumbido != null)
+            {
+                _fuenteZumbido = Sonido.CrearFuente3D(gameObject, DistanciaSonido);
+                _fuenteZumbido.clip = SonidoZumbido;
+                _fuenteZumbido.loop = true;
+                _fuenteZumbido.volume = 0f;
+            }
         }
 
         private void OnEnable() => Todos.Add(this);
@@ -107,6 +123,7 @@ namespace AfterLight
             }
             _ataqueHasta = Time.time + SegundosBajoAtaque;
             Integridad = Mathf.Max(0f, Integridad - dano);
+            Sonido.Reproducir(_fuente, SonidoDano);
             if (Integridad > 0f) return;
             Estado = EstadoGenerador.Destruido;
             Progreso = 0f;
@@ -145,6 +162,7 @@ namespace AfterLight
         private void Update()
         {
             ActualizarVisuales();
+            ActualizarZumbido();
             var hud = HUD.Actual;
             if (hud == null || FilaHUD < 0) return;
             // Destruido con la reparación ya empezada se muestra como «en reparación».
@@ -166,6 +184,16 @@ namespace AfterLight
             if (Mathf.Abs(fraccion - _fraccionVisual) > 0.005f) { _fraccionVisual = fraccion; _visuals.SetProgress(fraccion); }
             bool ataque = BajoAtaque;
             if (ataque != _ataqueVisual) { _ataqueVisual = ataque; _visuals.SetUnderAttack(ataque); }
+        }
+
+        // El zumbido entra y sale con un fundido corto al repararlo o destruirlo.
+        private void ActualizarZumbido()
+        {
+            if (_fuenteZumbido == null) return;
+            float objetivo = Operativo ? VolumenZumbido * Configuracion.Efectos : 0f;
+            _fuenteZumbido.volume = Mathf.MoveTowards(_fuenteZumbido.volume, objetivo, Time.deltaTime * 0.8f);
+            if (_fuenteZumbido.volume > 0f && !_fuenteZumbido.isPlaying) _fuenteZumbido.Play();
+            else if (_fuenteZumbido.volume <= 0f && _fuenteZumbido.isPlaying) _fuenteZumbido.Stop();
         }
 
         private void AsignarFila()

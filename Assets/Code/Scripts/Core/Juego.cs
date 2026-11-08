@@ -20,26 +20,26 @@ namespace AfterLight
         public static void Pausar(bool pausa)
         {
             EnPausa = pausa;
-            Time.timeScale = EntradaBloqueada ? 0f : 1f;
+            AplicarTiempo();
         }
 
         public static void ElegirMejora(bool eligiendo)
         {
             EligiendoMejora = eligiendo;
-            Time.timeScale = EntradaBloqueada ? 0f : 1f;
+            AplicarTiempo();
         }
 
         public static void Terminar()
         {
             PartidaTerminada = true;
-            Time.timeScale = 0f;
+            AplicarTiempo();
         }
 
         // La carga asíncrona no depende de Time.timeScale, así que la escena de debajo puede quedar congelada.
         public static void EmpezarCarga()
         {
             Cargando = true;
-            Time.timeScale = 0f;
+            AplicarTiempo();
         }
 
         // Al cargar una escena nueva (y al entrar en Play sin recargar el dominio) todo vuelve a empezar.
@@ -50,7 +50,14 @@ namespace AfterLight
             PartidaTerminada = false;
             Cargando = false;
             EligiendoMejora = false;
-            Time.timeScale = 1f;
+            AplicarTiempo();
+        }
+
+        // Con la partida detenida también se detienen los efectos; la música (ignoreListenerPause) sigue.
+        private static void AplicarTiempo()
+        {
+            Time.timeScale = EntradaBloqueada ? 0f : 1f;
+            AudioListener.pause = EntradaBloqueada;
         }
     }
 }

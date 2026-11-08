@@ -3,8 +3,9 @@ using UnityEngine;
 namespace AfterLight
 {
     // Ajustes de la pantalla Opciones (GDD: Guardado y Configuración). Solo se conserva la configuración, en PlayerPrefs.
-    // Hoy tienen efecto el volumen general, la resolución y la pantalla completa; música, efectos y voces se aplicarán
-    // cuando haya audio, y el brillo, el filtro VHS, los subtítulos y el tamaño de texto cuando existan esos sistemas.
+    // Hoy tienen efecto el volumen general, la música (MusicaPartida), los efectos (Sonido), la resolución y la pantalla
+    // completa; las voces se aplicarán cuando haya diálogos hablados, y el brillo, el filtro VHS, los subtítulos y el
+    // tamaño de texto cuando existan esos sistemas.
     public static class Configuracion
     {
         public static float VolumenGeneral { get; private set; } = 0.8f;

@@ -13,19 +13,32 @@ namespace AfterLight
         public float EsperaRegeneracion = 5f;
         [Tooltip("PV que recupera por segundo (propuesta del GDD: 2)")]
         public float RegeneracionPorSegundo = 2f;
+        [Tooltip("Al recibir un golpe (GDD: avisa que el soldado perdió salud)")]
+        public GrupoSonido SonidoDano = new GrupoSonido();
+        [Tooltip("Segundos mínimos entre dos sonidos de daño: varios golpes juntos no se amontonan")]
+        public float SeparacionSonidoDano = 0.35f;
 
         public Health Health { get; private set; }
         // Está recuperando vida ahora mismo (el HUD pinta la barra en rosa claro).
         public bool Regenerando { get; private set; }
 
         private float _ultimoDano = float.NegativeInfinity;
+        private float _ultimoSonido = float.NegativeInfinity;
+        private AudioSource _fuente;
 
         private void Awake()
         {
             Health = GetComponent<Health>();
+            _fuente = gameObject.AddComponent<AudioSource>();
+            _fuente.playOnAwake = false;
             Health.Damaged += (dano, _) =>
             {
                 if (dano > 0f) _ultimoDano = Time.time;
+                if (dano > 0f && Time.time - _ultimoSonido >= SeparacionSonidoDano)
+                {
+                    _ultimoSonido = Time.time;
+                    Sonido.Reproducir(_fuente, SonidoDano);
+                }
                 ActualizarHUD();
             };
             Health.Died += AlMorir;

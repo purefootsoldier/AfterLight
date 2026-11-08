@@ -655,6 +655,14 @@ MonoBehaviour:
   MuzzleLight: {fileID: 8364364496056591625}
   FlashIntensity: 4
   FlashDuration: 0.06
+  SonidoDisparo:
+    Clips:
+    - {fileID: 8300000, guid: 2c95be546d6997e4eb6f9dd1fcd0103c, type: 3}
+    - {fileID: 8300000, guid: 868cd600a14691a41acc29bc70231f7e, type: 3}
+    - {fileID: 8300000, guid: 086b1afb97621d347a1f4864354cdac5, type: 3}
+    - {fileID: 8300000, guid: bb9741300659fbc45b99888adf2373ba, type: 3}
+    Volumen: 0.8
+    VariacionTono: 0.06
   Damage: 20
   FireRate: 10
   Range: 12
@@ -714,6 +722,14 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::AfterLight.PlayerHealth
   EsperaRegeneracion: 5
   RegeneracionPorSegundo: 2
+  SonidoDano:
+    Clips:
+    - {fileID: 8300000, guid: eb617014789365240a8f840de3fe4c2c, type: 3}
+    - {fileID: 8300000, guid: 51efabde1ba710545a7ae9c65e4c0d74, type: 3}
+    - {fileID: 8300000, guid: b848d07f8c3c52243acc2cf4b538c281, type: 3}
+    Volumen: 0.9
+    VariacionTono: 0.04
+  SeparacionSonidoDano: 0.35
 --- !u!114 &8015714873269789903
 MonoBehaviour:
   m_ObjectHideFlags: 0

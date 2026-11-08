@@ -79,6 +79,15 @@ namespace AfterLight
         [Tooltip("Latidos por segundo del brillo de la debilidad")]
         public float DebilitadaPulso = 5f;
 
+        [Header("Sonido")]
+        [Tooltip("Al recibir un disparo (y al morir)")] public GrupoSonido SonidoDano = new GrupoSonido();
+        [Tooltip("Gruñidos: al preparar el golpe y de vez en cuando mientras persigue o busca")]
+        public GrupoSonido SonidoVoz = new GrupoSonido();
+        [Tooltip("Segundos entre gruñidos mientras persigue (mínimo y máximo)")] public Vector2 IntervaloVoz = new Vector2(4f, 9f);
+        [Tooltip("Arrastre al caminar, en bucle: sube con la velocidad (GDD: indica que un Vimer se acerca)")]
+        public GrupoSonido SonidoPasos = new GrupoSonido();
+        [Tooltip("Metros a los que deja de oírse")] public float DistanciaSonido = 18f;
+
         [Header("Animación (opcional)")]
         [Tooltip("Parámetros que se usan si existen: Speed (float), Preparar, Atacar, Golpeado, Morir (triggers)")]
         public Animator Animator;
@@ -105,6 +114,10 @@ namespace AfterLight
         private bool _bloqueActivo;
         private MaterialPropertyBlock _block;
         private readonly HashSet<int> _parametros = new HashSet<int>();
+        private AudioSource _fuente, _fuentePasos;
+        private float _siguienteVoz;
+        // Con una horda, los gruñidos de todas se reparten: nunca dos casi a la vez.
+        private static float _ultimaVozGlobal = float.NegativeInfinity;
 
         private static readonly int SpeedId = Animator.StringToHash("Speed");
         private static readonly int PrepararId = Animator.StringToHash("Preparar");
@@ -130,6 +143,7 @@ namespace AfterLight
             if (FlashRenderers == null || FlashRenderers.Length == 0) FlashRenderers = GetComponentsInChildren<Renderer>();
             _block = new MaterialPropertyBlock();
             if (TelegraphLight != null) TelegraphLight.enabled = false;
+            PrepararSonido();
 
             Health.Damaged += AlRecibirDano;
             Health.Died += Morir;
@@ -184,6 +198,7 @@ namespace AfterLight
         private void Update()
         {
             ActualizarFlash();
+            ActualizarSonido();
             if (Estado == EstadoCascara.Morir)
             {
                 ActualizarCaida();
@@ -277,6 +292,7 @@ namespace AfterLight
                 case EstadoCascara.PrepararAtaque:
                     if (TelegraphLight != null) TelegraphLight.intensity = 0f;
                     Disparador(PrepararId);
+                    Rugir();
                     break;
                 case EstadoCascara.Atacar:
                     if (TelegraphLight != null) TelegraphLight.intensity = TelegraphIntensity * 1.5f;
@@ -318,6 +334,7 @@ namespace AfterLight
             if (dano <= 0f || Health.IsDead) return;
             _flashHasta = Time.time + FlashTime;
             Disparador(GolpeadoId);
+            Sonido.Reproducir(_fuente, SonidoDano);
             // Herida mientras ataca un generador: deja el generador y va a por el soldado.
             if (ObjetivoGenerador != null) VolverAlJugador();
             // Un disparo le revela dónde está el jugador.
@@ -350,6 +367,47 @@ namespace AfterLight
             Vector3 e = transform.eulerAngles;
             transform.rotation = Quaternion.Euler(Mathf.LerpAngle(0f, -85f, t * t), e.y, 0f);
         }
+
+        // ---------- Sonido ----------
+        private void PrepararSonido()
+        {
+            _fuente = Sonido.CrearFuente3D(gameObject, DistanciaSonido);
+            _siguienteVoz = Time.time + UnityEngine.Random.Range(IntervaloVoz.x, IntervaloVoz.y);
+            var pasos = SonidoPasos.Elegir();
+            if (pasos == null) return;
+            _fuentePasos = Sonido.CrearFuente3D(gameObject, DistanciaSonido);
+            _fuentePasos.clip = pasos;
+            _fuentePasos.loop = true;
+            _fuentePasos.volume = 0f;
+            _fuentePasos.pitch = 1f + UnityEngine.Random.Range(-SonidoPasos.VariacionTono, SonidoPasos.VariacionTono);
+            _fuentePasos.Play();
+            _fuentePasos.time = UnityEngine.Random.Range(0f, pasos.length);     // varias Cáscaras no arrastran al compás
+        }
+
+        private void ActualizarSonido()
+        {
+            bool viva = Estado != EstadoCascara.Morir;
+            if (_fuentePasos != null)
+            {
+                float objetivo = viva && _agent.enabled ? Mathf.Clamp01(_agent.velocity.magnitude / Mathf.Max(Speed, 0.1f)) : 0f;
+                objetivo *= SonidoPasos.Volumen * Configuracion.Efectos;
+                _fuentePasos.volume = Mathf.MoveTowards(_fuentePasos.volume, objetivo, Time.deltaTime * 3f);
+            }
+            if (!viva || Juego.EntradaBloqueada) return;
+            bool activa = Estado == EstadoCascara.Perseguir || Estado == EstadoCascara.Buscar;
+            if (activa && Time.time >= _siguienteVoz) Rugir();
+        }
+
+        private void Rugir()
+        {
+            _siguienteVoz = Time.time + UnityEngine.Random.Range(IntervaloVoz.x, IntervaloVoz.y);
+            if (Time.time - _ultimaVozGlobal < 1.2f) return;
+            _ultimaVozGlobal = Time.time;
+            Sonido.Reproducir(_fuente, SonidoVoz);
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ReiniciarVoz() => _ultimaVozGlobal = float.NegativeInfinity;
 
         // ---------- Percepción ----------
         private bool ObjetivoValido() => ObjetivoGenerador != null ? ObjetivoGenerador.Operativo

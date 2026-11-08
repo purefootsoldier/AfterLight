@@ -14,6 +14,7 @@ namespace AfterLight
         public Light MuzzleLight;
         [Tooltip("Propuesta")] public float FlashIntensity = 4f;
         [Tooltip("Propuesta: segundos que tarda la luz en apagarse")] public float FlashDuration = 0.06f;
+        [Tooltip("Una toma al azar por disparo")] public GrupoSonido SonidoDisparo = new GrupoSonido();
         public float Damage = 20f;
         [Tooltip("Disparos por segundo")] public float FireRate = 3f;
         public float Range = 12f;
@@ -31,10 +32,13 @@ namespace AfterLight
         private float _nextShotTime;
         private float _reloadEndTime;
         private float _flashStartTime;
+        private AudioSource _fuente;
 
         private void Awake()
         {
             _ammo = MagazineSize;
+            _fuente = gameObject.AddComponent<AudioSource>();
+            _fuente.playOnAwake = false;
             if (MuzzleLight != null) MuzzleLight.enabled = false;
         }
 
@@ -80,6 +84,7 @@ namespace AfterLight
             Projectile bullet = Instantiate(BulletPrefab, SpawnPoint(), Quaternion.LookRotation(transform.forward));
             bullet.Launch(Damage, Range);
 
+            Sonido.Reproducir(_fuente, SonidoDisparo);
             if (MuzzleFlash != null) MuzzleFlash.Play();
             if (MuzzleLight != null)
             {

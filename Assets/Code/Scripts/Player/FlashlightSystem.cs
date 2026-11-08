@@ -8,7 +8,9 @@ namespace AfterLight
     //   ilumina y 0.5 s después de salir del haz.
     // - Alcance y apertura base: 8 m y 60° (AfterLight_Stats.xlsx). Se suman las cartas CAR-008 a CAR-011 y, como propone
     //   el GDD, 1 m y 5° por cada generador operativo.
-    // - La luz visible sigue al área de efecto: crece lo mismo que el alcance y la apertura.
+    // - La luz visible sigue al área de efecto: crece lo mismo que el alcance y la apertura. Su centro intenso (ángulo
+    //   interior) es exactamente la apertura del efecto; el resto del cono de la luz es un halo tenue que llega al suelo
+    //   junto al arma, así el haz nace en el cañón aunque vaya inclinado hacia delante.
     // - Sin carga (BatterySystem) deja de debilitar, pero sigue proyectando un poco de luz.
     public class FlashlightSystem : MonoBehaviour
     {
@@ -31,7 +33,7 @@ namespace AfterLight
         // Lo pone BatterySystem: con la batería vacía la luz se queda tenue y no debilita.
         public bool SinCarga { get; set; }
 
-        private float _rangoBase, _anguloBase, _luzRangoBase, _luzAnguloBase, _luzInteriorBase, _luzIntensidadBase;
+        private float _rangoBase, _anguloBase, _luzRangoBase, _luzAnguloBase, _luzIntensidadBase;
         private float _extraAlcance, _extraApertura;
         private bool _listo;      // valores base guardados (Awake)
         private readonly Collider[] _cercanos = new Collider[48];
@@ -50,7 +52,7 @@ namespace AfterLight
             if (Luz != null)
             {
                 _luzRangoBase = Luz.range; _luzAnguloBase = Luz.spotAngle;
-                _luzInteriorBase = Luz.innerSpotAngle; _luzIntensidadBase = Luz.intensity;
+                _luzIntensidadBase = Luz.intensity;
             }
             _listo = true;
         }
@@ -74,9 +76,9 @@ namespace AfterLight
             BeamAngle = _anguloBase + apertura;
             if (Luz == null) return;
             Luz.enabled = true;
-            float angulo = Mathf.Min(179f, _luzAnguloBase + apertura);
-            Luz.spotAngle = angulo;
-            Luz.innerSpotAngle = _luzAnguloBase > 0f ? angulo * _luzInteriorBase / _luzAnguloBase : angulo * 0.5f;
+            float halo = Mathf.Max(0f, _luzAnguloBase - _anguloBase);      // grados de halo alrededor del efecto
+            Luz.spotAngle = Mathf.Min(179f, BeamAngle + halo);
+            Luz.innerSpotAngle = Mathf.Min(Luz.spotAngle, BeamAngle);
             Luz.range = (_luzRangoBase + alcance) * (SinCarga ? AlcanceSinCarga : 1f);
             Luz.intensity = _luzIntensidadBase * (SinCarga ? IntensidadSinCarga : 1f);
         }

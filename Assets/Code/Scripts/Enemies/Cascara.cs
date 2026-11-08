@@ -9,7 +9,7 @@ namespace AfterLight
     public enum EstadoCascara { AdquirirObjetivo, Perseguir, PrepararAtaque, Atacar, Recuperarse, Buscar, Morir }
 
     // Cáscara: enemigo básico de persecución. Detecta al jugador, lo persigue por el NavMesh y, al entrar en alcance,
-    // prepara un golpe cuerpo a cuerpo con una señal visible (luz roja que crece), golpea y queda expuesto mientras se
+    // prepara un golpe cuerpo a cuerpo con una preparación visible (la animación de preparar), golpea y queda expuesto mientras se
     // recupera. Si pierde al jugador de vista va a la última posición conocida y, si no lo encuentra, vuelve a esperar.
     // Recibir un disparo le revela al jugador. Con pausa, fin de partida o carga no hace nada (Juego.EntradaBloqueada).
     // El spawner puede mandarla contra un generador operativo (AtacarGenerador): va a por él sin necesidad de verlo y lo

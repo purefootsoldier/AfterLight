@@ -73,6 +73,11 @@ namespace AfterLight
         public Renderer[] FlashRenderers;
         public Color FlashColor = Color.white;
         public float FlashTime = 0.08f;
+        [Tooltip("Mientras la linterna la debilita, su emisión (ojos, cristales) late con este color HDR. GDD: Dirección " +
+                 "de Arte, regla 7: la debilidad por la linterna debe producir una respuesta visible")]
+        [ColorUsage(false, true)] public Color DebilitadaEmision = new Color(9f, 8.5f, 10f);
+        [Tooltip("Latidos por segundo del brillo de la debilidad")]
+        public float DebilitadaPulso = 5f;
 
         [Header("Animación (opcional)")]
         [Tooltip("Parámetros que se usan si existen: Speed (float), Preparar, Atacar, Golpeado, Morir (triggers)")]
@@ -97,6 +102,7 @@ namespace AfterLight
         private float _llegadaBusqueda = -1f;
         private float _siguienteRuta;
         private float _flashHasta = -1f;
+        private bool _bloqueActivo;
         private MaterialPropertyBlock _block;
         private readonly HashSet<int> _parametros = new HashSet<int>();
 
@@ -107,6 +113,7 @@ namespace AfterLight
         private static readonly int MorirId = Animator.StringToHash("Morir");
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         private static readonly int ColorId = Shader.PropertyToID("_Color");
+        private static readonly int EmissionId = Shader.PropertyToID("_EmissionColor");
         private static readonly RaycastHit[] Impactos = new RaycastHit[16];
 
         private float EnEstado => Time.time - _estadoInicio;
@@ -411,22 +418,27 @@ namespace AfterLight
             transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(d), TurnSpeed * Time.deltaTime);
         }
 
+        // Destello blanco al recibir daño y, mientras la linterna la debilita, emisión que late (más brillante y fría).
         private void ActualizarFlash()
         {
-            if (_flashHasta < 0f) return;
-            bool activo = Time.time < _flashHasta;
+            bool flash = _flashHasta >= 0f && Time.time < _flashHasta;
+            bool debil = Health != null && Health.Iluminada && Estado != EstadoCascara.Morir;
+            if (!flash && !debil && !_bloqueActivo) return;
+            float pulso = 0.6f + 0.4f * Mathf.Sin(Time.time * DebilitadaPulso * 2f * Mathf.PI);
             foreach (var r in FlashRenderers)
             {
                 if (r == null) continue;
                 _block.Clear();
-                if (activo)
+                if (flash)
                 {
                     _block.SetColor(BaseColorId, FlashColor);
                     _block.SetColor(ColorId, FlashColor);
                 }
+                else if (debil) _block.SetColor(EmissionId, DebilitadaEmision * pulso);
                 r.SetPropertyBlock(_block);
             }
-            if (!activo) _flashHasta = -1f;
+            _bloqueActivo = flash || debil;
+            if (!flash) _flashHasta = -1f;
         }
 
         private void Parametro(int id, float valor)

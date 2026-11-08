@@ -11,11 +11,10 @@ using Object = UnityEngine.Object;
 //   Los mapas *_MetallicSmoothness se importan como datos lineales (sin sRGB).
 // - Modelos SM_CRB_*, SM_LAB_*, SM_CRY_* y SM_GEN_*: cada hijo *_COL<n> se convierte en un BoxCollider de su padre y se elimina.
 // - Hijos *_Cristales: los cristales de la Cáscara, con sus materiales Cascara_Cristal_Cube*.mat (Materials/Enemigos),
-//   reasignados en el .meta de cada FBX (también con el menú AfterLight > Asignar cristales de la Cáscara al kit).
+//   reasignados en el .meta de cada FBX.
 // - Hijos TRG_*: conservan su GameObject, pierden la malla y reciben un BoxCollider en modo trigger.
 // - Hijos FX_Luz_Emergencia*: reciben una luz puntual roja de poco alcance (regla R5 del plano: solo marcan las esquinas del anillo).
-// - Menú AfterLight > Crear prefabs: un prefab por modelo en la carpeta Prefabs; el generador
-//   recibe los componentes GeneratorVisuals y Generador si los scripts están en el proyecto.
+// Los prefabs de Kit_CERBERUS/Prefabs y la colocación en las escenas se editan a mano en Unity: ningún menú los regenera.
 public class CerberusKitImporter : AssetPostprocessor
 {
     static readonly string[] ModelPrefixes = { "SM_CRB_", "SM_LAB_", "SM_CRY_", "SM_GEN_" };
@@ -48,13 +47,6 @@ public class CerberusKitImporter : AssetPostprocessor
 
     static bool EsModeloDelKit(string ruta) =>
         ruta.EndsWith(".fbx", StringComparison.OrdinalIgnoreCase) && ModelPrefixes.Any(Path.GetFileName(ruta).StartsWith);
-
-    [MenuItem("AfterLight/Asignar cristales de la Cáscara al kit")]
-    static void AsignarCristalesMenu()
-    {
-        var rutas = ModelPrefixes.SelectMany(p => AssetDatabase.FindAssets(p + " t:Model")).Select(AssetDatabase.GUIDToAssetPath).Where(EsModeloDelKit).Distinct();
-        Debug.Log($"AfterLight: cristales de la Cáscara asignados en {AsignarCristalesCascara(rutas)} modelos.");
-    }
 
     static int AsignarCristalesCascara(IEnumerable<string> rutas)
     {
@@ -132,42 +124,5 @@ public class CerberusKitImporter : AssetPostprocessor
             if (renderer != null) Object.DestroyImmediate(renderer);
             Object.DestroyImmediate(filter);
         }
-    }
-
-    [MenuItem("AfterLight/Crear prefabs (kit y generador)")]
-    static void CreatePrefabs()
-    {
-        var visualsType = AppDomain.CurrentDomain.GetAssemblies()
-            .Select(a => a.GetType("GeneratorVisuals"))
-            .FirstOrDefault(t => t != null);
-
-        var created = 0;
-        foreach (var prefix in ModelPrefixes)
-        {
-            foreach (var guid in AssetDatabase.FindAssets(prefix + " t:Model"))
-            {
-                var modelPath = AssetDatabase.GUIDToAssetPath(guid);
-                var model = AssetDatabase.LoadAssetAtPath<GameObject>(modelPath);
-                if (model == null || !model.name.StartsWith(prefix)) continue;
-
-                var parent = Path.GetDirectoryName(Path.GetDirectoryName(modelPath)).Replace('\\', '/');
-                var folder = parent + "/Prefabs";
-                if (!AssetDatabase.IsValidFolder(folder)) AssetDatabase.CreateFolder(parent, "Prefabs");
-
-                var instance = (GameObject)PrefabUtility.InstantiatePrefab(model);
-                if (prefix == "SM_GEN_" && visualsType != null && instance.GetComponent(visualsType) == null)
-                {
-                    var visuals = instance.AddComponent(visualsType);
-                    visualsType.GetMethod("AutoAssign")?.Invoke(visuals, null);
-                }
-                // Lógica del generador (reparación, integridad, recarga): ver GeneradoresSetup.
-                var generadorType = AppDomain.CurrentDomain.GetAssemblies().Select(a => a.GetType("AfterLight.Generador")).FirstOrDefault(t => t != null);
-                if (prefix == "SM_GEN_" && generadorType != null && instance.GetComponent(generadorType) == null) instance.AddComponent(generadorType);
-                PrefabUtility.SaveAsPrefabAsset(instance, $"{folder}/{model.name}.prefab");
-                Object.DestroyImmediate(instance);
-                created++;
-            }
-        }
-        Debug.Log($"AfterLight: {created} prefabs creados.");
     }
 }

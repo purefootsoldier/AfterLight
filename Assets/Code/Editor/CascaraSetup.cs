@@ -8,10 +8,10 @@ using UnityEngine.SceneManagement;
 
 // Monta el enemigo básico (GDD: Cáscara) y lo conecta con el jugador y el Centro Hades.
 // Menú AfterLight > Montar enemigo Cáscara:
-// - Prefab Assets/Level/Prefabs/Cascara.prefab: cuerpo provisional de primitivas (silueta humana, brazos al frente y
-//   cristales violetas) hasta que exista el modelo; NavMeshAgent, CapsuleCollider, Health, Cascara y la luz roja que
-//   anuncia el golpe. Al llegar el modelo basta con cambiar el hijo "Cuerpo" (y darle un Animator con los parámetros
-//   que lee Cascara). Si el prefab ya existe solo se rehace "Cuerpo" y se conservan los valores del Inspector.
+// - Prefab Assets/Level/Prefabs/Cascara.prefab: el hijo "Cuerpo" es el modelo animado si ya se exportó a
+//   Assets/Art/Models/Cascara (CascaraModeloSetup) y, si no, el cuerpo provisional de primitivas; NavMeshAgent,
+//   CapsuleCollider, Health, Cascara y la luz roja que anuncia el golpe. Si el prefab ya existe solo se rehace "Cuerpo"
+//   y se conservan los valores del Inspector.
 // - Jugador.prefab: Health (100) y PlayerHealth, que mueven la barra de vida del HUD y abren el Game Over.
 // - CentroHades.unity: objeto raíz "Enemigos" con el DirectorIA, que compra Cáscaras con tickets (reemplaza solo ese objeto).
 public static class CascaraSetup
@@ -47,17 +47,23 @@ public static class CascaraSetup
             var cuerpo = new GameObject("Cuerpo").transform;
             cuerpo.SetParent(root.transform, false);
 
-            // Silueta humana encorvada, con los brazos tendidos hacia delante (persecución).
-            Pieza(cuerpo, PrimitiveType.Capsule, "Torso", new Vector3(0f, 1.0f, 0.02f), new Vector3(8f, 0f, 0f), new Vector3(0.52f, 0.42f, 0.4f), piel);
-            Pieza(cuerpo, PrimitiveType.Sphere, "Cabeza", new Vector3(0f, 1.58f, 0.12f), Vector3.zero, new Vector3(0.28f, 0.3f, 0.28f), piel);
-            Pieza(cuerpo, PrimitiveType.Capsule, "Pierna_I", new Vector3(-0.13f, 0.42f, 0f), Vector3.zero, new Vector3(0.18f, 0.42f, 0.18f), piel);
-            Pieza(cuerpo, PrimitiveType.Capsule, "Pierna_D", new Vector3(0.13f, 0.42f, 0f), Vector3.zero, new Vector3(0.18f, 0.42f, 0.18f), piel);
-            Pieza(cuerpo, PrimitiveType.Capsule, "Brazo_I", new Vector3(-0.3f, 1.2f, 0.3f), new Vector3(75f, 0f, 0f), new Vector3(0.14f, 0.34f, 0.14f), piel);
-            Pieza(cuerpo, PrimitiveType.Capsule, "Brazo_D", new Vector3(0.3f, 1.2f, 0.3f), new Vector3(70f, 0f, 0f), new Vector3(0.14f, 0.34f, 0.14f), piel);
-            // Primeros crecimientos cristalinos, todavía limitados (GDD).
-            Pieza(cuerpo, PrimitiveType.Cube, "Cristal_Hombro", new Vector3(-0.22f, 1.38f, -0.05f), new Vector3(30f, 20f, 45f), new Vector3(0.1f, 0.22f, 0.1f), cristal);
-            Pieza(cuerpo, PrimitiveType.Cube, "Cristal_Espalda", new Vector3(0.08f, 1.18f, -0.2f), new Vector3(-35f, 10f, 30f), new Vector3(0.08f, 0.18f, 0.08f), cristal);
-            Pieza(cuerpo, PrimitiveType.Cube, "Cristal_Cabeza", new Vector3(0.1f, 1.72f, 0.08f), new Vector3(10f, 0f, -30f), new Vector3(0.06f, 0.14f, 0.06f), cristal);
+            // Con el modelo exportado (Assets/Art/Models/Cascara) el cuerpo es el modelo animado; si no, primitivas.
+            Animator animador = null;
+            if (CascaraModeloSetup.HayModelo) animador = CascaraModeloSetup.LlenarCuerpo(cuerpo, CascaraModeloSetup.PrepararAssets());
+            else
+            {
+                // Silueta humana encorvada, con los brazos tendidos hacia delante (persecución).
+                Pieza(cuerpo, PrimitiveType.Capsule, "Torso", new Vector3(0f, 1.0f, 0.02f), new Vector3(8f, 0f, 0f), new Vector3(0.52f, 0.42f, 0.4f), piel);
+                Pieza(cuerpo, PrimitiveType.Sphere, "Cabeza", new Vector3(0f, 1.58f, 0.12f), Vector3.zero, new Vector3(0.28f, 0.3f, 0.28f), piel);
+                Pieza(cuerpo, PrimitiveType.Capsule, "Pierna_I", new Vector3(-0.13f, 0.42f, 0f), Vector3.zero, new Vector3(0.18f, 0.42f, 0.18f), piel);
+                Pieza(cuerpo, PrimitiveType.Capsule, "Pierna_D", new Vector3(0.13f, 0.42f, 0f), Vector3.zero, new Vector3(0.18f, 0.42f, 0.18f), piel);
+                Pieza(cuerpo, PrimitiveType.Capsule, "Brazo_I", new Vector3(-0.3f, 1.2f, 0.3f), new Vector3(75f, 0f, 0f), new Vector3(0.14f, 0.34f, 0.14f), piel);
+                Pieza(cuerpo, PrimitiveType.Capsule, "Brazo_D", new Vector3(0.3f, 1.2f, 0.3f), new Vector3(70f, 0f, 0f), new Vector3(0.14f, 0.34f, 0.14f), piel);
+                // Primeros crecimientos cristalinos, todavía limitados (GDD).
+                Pieza(cuerpo, PrimitiveType.Cube, "Cristal_Hombro", new Vector3(-0.22f, 1.38f, -0.05f), new Vector3(30f, 20f, 45f), new Vector3(0.1f, 0.22f, 0.1f), cristal);
+                Pieza(cuerpo, PrimitiveType.Cube, "Cristal_Espalda", new Vector3(0.08f, 1.18f, -0.2f), new Vector3(-35f, 10f, 30f), new Vector3(0.08f, 0.18f, 0.08f), cristal);
+                Pieza(cuerpo, PrimitiveType.Cube, "Cristal_Cabeza", new Vector3(0.1f, 1.72f, 0.08f), new Vector3(10f, 0f, -30f), new Vector3(0.06f, 0.14f, 0.06f), cristal);
+            }
 
             var agente = Componente<NavMeshAgent>(root);
             agente.radius = Radio; agente.height = Alto; agente.baseOffset = 0f;
@@ -79,6 +85,7 @@ public static class CascaraSetup
             luz.type = LightType.Point; luz.range = 3f; luz.color = HUD.Rojo; luz.shadows = LightShadows.None; luz.enabled = false;
             c.TelegraphLight = luz;
             c.FlashRenderers = cuerpo.GetComponentsInChildren<Renderer>();
+            c.Animator = animador;
 
             var guardado = PrefabUtility.SaveAsPrefabAsset(root, PrefabPath);
             return guardado.GetComponent<Cascara>();

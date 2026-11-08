@@ -7,6 +7,16 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Cascara_Cristal_Cube_003
+    second: {fileID: 2100000, guid: 2d729306fe62f244e8f9cc248cf31711, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Cascara_Cristal_Cube_004
+    second: {fileID: 2100000, guid: c47dfc55669c2f74784c06b024788977, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: M_LAB_Glass
     second: {fileID: 2100000, guid: e76b84635b699b74d9c2a3ee3f598236, type: 2}
   - first:

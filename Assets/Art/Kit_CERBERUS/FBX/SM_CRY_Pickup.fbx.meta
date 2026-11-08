@@ -7,6 +7,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Cascara_Cristal_Cube
+    second: {fileID: 2100000, guid: 1d9112d0a08e14a49a53819c7de4085b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: M_CRY_Pickup
     second: {fileID: 2100000, guid: 8e5c4ef6f8f8d61429bced6be10fcb9a, type: 2}
   materials:

@@ -11,7 +11,7 @@ namespace AfterLight
     // Mano izquierda: el arma cuelga de la mano derecha, pero quieto/caminar/disparo la llevan al hombro y la carrera cruzada,
     // así que al mezclarse (arrancar, frenar, empezar a disparar corriendo) la mano izquierda se separaba del arma.
     // Después de la animación se clava con IK de 2 huesos a un agarre del arma (Agarre_Quieto / Agarre_Correr, hijos
-    // de Arma_CERBERUS que crea CerberusSoldierSetup), mezclado como la animación. Durante la recarga se suelta.
+    // de Arma_CERBERUS en el prefab del soldado), mezclado como la animación. Durante la recarga se suelta.
     //
     // Piernas: solo hay animaciones hacia delante, y el soldado mira al cursor. Las caderas giran hacia donde camina
     // (hasta MaxLegTurn) y, si va hacia atrás, la marcha se reproduce al revés; el torso se contragira y sigue apuntando.
@@ -34,7 +34,7 @@ namespace AfterLight
         public bool LeftHandIK = true;
         [Tooltip("Giro máximo (grados) de caderas y piernas hacia la dirección de marcha")] public float MaxLegTurn = 45f;
         [Tooltip("Grados por segundo con que las piernas se orientan a la marcha")] public float LegTurnSpeed = 360f;
-        [Tooltip("Rotación local de Hips en la pose de tiro; la mide AfterLight > Actualizar tomas del soldado")]
+        [Tooltip("Rotación local de Hips en la pose de tiro (la del primer fotograma de Shoot_Rifle)")]
         public Quaternion NeutralHips = Quaternion.identity;
         public bool NeutralHipsMeasured;
 

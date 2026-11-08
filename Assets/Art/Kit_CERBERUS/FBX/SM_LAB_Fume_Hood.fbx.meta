@@ -7,6 +7,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Cascara_Cristal_Cube_003
+    second: {fileID: 2100000, guid: 2d729306fe62f244e8f9cc248cf31711, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: M_LAB_Fume_Hood
     second: {fileID: 2100000, guid: 70b57022e049c4840983c8d77d1f62a9, type: 2}
   - first:

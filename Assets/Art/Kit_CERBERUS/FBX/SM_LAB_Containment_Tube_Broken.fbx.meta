@@ -7,6 +7,21 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Cascara_Cristal_Cube
+    second: {fileID: 2100000, guid: 1d9112d0a08e14a49a53819c7de4085b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Cascara_Cristal_Cube_002
+    second: {fileID: 2100000, guid: 1a93401a5dc384a4aa33dbc392fce89a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Cascara_Cristal_Cube_003
+    second: {fileID: 2100000, guid: 2d729306fe62f244e8f9cc248cf31711, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: M_LAB_Containment_Tube_Broken
     second: {fileID: 2100000, guid: 7689d306450450e47b991c6664da719b, type: 2}
   - first:

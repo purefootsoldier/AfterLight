@@ -10,7 +10,8 @@ using Object = UnityEngine.Object;
 // - Texturas T_CRB_*, T_LAB_*, T_CRY_* y T_GEN_*: filtrado Point, sin mipmaps ni compresión (acabado pixelado).
 //   Los mapas *_MetallicSmoothness se importan como datos lineales (sin sRGB).
 // - Modelos SM_CRB_*, SM_LAB_*, SM_CRY_* y SM_GEN_*: cada hijo *_COL<n> se convierte en un BoxCollider de su padre y se elimina.
-// - Hijos *_Cristales: los cristales de la Cáscara, con sus materiales Cascara_Cristal_Cube*.mat (Materials/Enemigos).
+// - Hijos *_Cristales: los cristales de la Cáscara, con sus materiales Cascara_Cristal_Cube*.mat (Materials/Enemigos),
+//   reasignados en el .meta de cada FBX (también con el menú AfterLight > Asignar cristales de la Cáscara al kit).
 // - Hijos TRG_*: conservan su GameObject, pierden la malla y reciben un BoxCollider en modo trigger.
 // - Hijos FX_Luz_Emergencia*: reciben una luz puntual roja de poco alcance (regla R5 del plano: solo marcan las esquinas del anillo).
 // - Menú AfterLight > Crear prefabs: un prefab por modelo en la carpeta Prefabs; el generador
@@ -35,31 +36,47 @@ public class CerberusKitImporter : AssetPostprocessor
     static readonly string[] CristalesCascara = { "Cascara_Cristal_Cube", "Cascara_Cristal_Cube_002", "Cascara_Cristal_Cube_003", "Cascara_Cristal_Cube_004" };
     const string CristalesDir = "Assets/Art/Materials/Enemigos/";
 
-    // Cambia los materiales que trae el FBX con esos nombres por los de la Cáscara (assets de Materials/Enemigos).
-    void UsarMaterialesCascara(GameObject root)
+    // La reasignación se guarda en el .meta del FBX (externalObjects, por GUID). Si se resolviera durante la importación
+    // (cargando el .mat en OnPostprocessModel), al cambiar de rama Unity podía importar el FBX antes que los materiales
+    // y los cristales se quedaban con el material blanco que trae el FBX. Por eso, al terminar cada importación, las
+    // piezas que todavía traen esos materiales reciben la reasignación y se reimportan una vez.
+    static void OnPostprocessAllAssets(string[] importados, string[] borrados, string[] movidos, string[] movidosDesde)
     {
-        var mats = new Dictionary<string, Material>();
-        foreach (var nombre in CristalesCascara)
+        var modelos = importados.Where(EsModeloDelKit).ToList();
+        if (modelos.Count > 0) EditorApplication.delayCall += () => AsignarCristalesCascara(modelos);
+    }
+
+    static bool EsModeloDelKit(string ruta) =>
+        ruta.EndsWith(".fbx", StringComparison.OrdinalIgnoreCase) && ModelPrefixes.Any(Path.GetFileName(ruta).StartsWith);
+
+    [MenuItem("AfterLight/Asignar cristales de la Cáscara al kit")]
+    static void AsignarCristalesMenu()
+    {
+        var rutas = ModelPrefixes.SelectMany(p => AssetDatabase.FindAssets(p + " t:Model")).Select(AssetDatabase.GUIDToAssetPath).Where(EsModeloDelKit).Distinct();
+        Debug.Log($"AfterLight: cristales de la Cáscara asignados en {AsignarCristalesCascara(rutas)} modelos.");
+    }
+
+    static int AsignarCristalesCascara(IEnumerable<string> rutas)
+    {
+        var mats = CristalesCascara.Select(n => (n, m: AssetDatabase.LoadAssetAtPath<Material>(CristalesDir + n + ".mat")))
+                                   .Where(x => x.m != null).ToList();
+        int cambiados = 0;
+        foreach (var ruta in rutas)
         {
-            string ruta = CristalesDir + nombre + ".mat";
-            context.DependsOnSourceAsset(ruta);
-            var mat = AssetDatabase.LoadAssetAtPath<Material>(ruta);
-            if (mat != null) mats[nombre] = mat;
+            if (!(AssetImporter.GetAtPath(ruta) is ModelImporter imp)) continue;
+            // Los materiales que el FBX trae sin reasignar aparecen como subassets del modelo.
+            var internos = new HashSet<string>(AssetDatabase.LoadAllAssetsAtPath(ruta).OfType<Material>().Select(m => m.name));
+            bool cambia = false;
+            foreach (var (nombre, mat) in mats)
+                if (internos.Contains(nombre)) { imp.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), nombre), mat); cambia = true; }
+            if (cambia) { imp.SaveAndReimport(); cambiados++; }
         }
-        foreach (var r in root.GetComponentsInChildren<Renderer>(true))
-        {
-            var lista = r.sharedMaterials;
-            bool cambio = false;
-            for (int i = 0; i < lista.Length; i++)
-                if (lista[i] != null && mats.TryGetValue(lista[i].name, out var m)) { lista[i] = m; cambio = true; }
-            if (cambio) r.sharedMaterials = lista;
-        }
+        return cambiados;
     }
 
     void OnPostprocessModel(GameObject root)
     {
         if (!ModelPrefixes.Any(root.name.StartsWith)) return;
-        UsarMaterialesCascara(root);
 
         var colliders = new List<Transform>();
         var triggers = new List<Transform>();

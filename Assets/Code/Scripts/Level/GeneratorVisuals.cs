@@ -9,6 +9,8 @@ public enum GeneratorVisualState { Apagado, Operativo, Destruido }
 //   Operativo                -> Operativo + SetProgress(integridad)
 //   Bajo ataque              -> SetUnderAttack(true)
 //   Destruido                -> Destruido
+// Operativo, su luz alumbra 9 m (GDD: Entornos > Iluminación). Con la integridad baja la luz parpadea, para que el daño
+// se lea también sin el color de la barra (GDD: Dirección de Arte, regla 8).
 public class GeneratorVisuals : MonoBehaviour
 {
     [Header("Piezas por estado (se asignan solas a partir de los nombres del FBX)")]
@@ -34,6 +36,10 @@ public class GeneratorVisuals : MonoBehaviour
     [SerializeField] Color repairColor = new Color32(0xF2, 0xB8, 0x5B, 0xFF);
     [SerializeField] Color energyColor = new Color32(0x8C, 0xCB, 0x9B, 0xFF);
     [SerializeField] Color dangerColor = new Color32(0xFF, 0x59, 0x64, 0xFF);
+    [Tooltip("Parpadeos por segundo de la luz con la integridad baja")]
+    [SerializeField] float damagedFlickerRate = 7f;
+    [Tooltip("Intensidad mínima de la luz al parpadear, como fracción de la normal")]
+    [SerializeField, Range(0f, 1f)] float damagedFlickerMin = 0.25f;
 
     static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
     static readonly int ColorId = Shader.PropertyToID("_Color");
@@ -45,6 +51,7 @@ public class GeneratorVisuals : MonoBehaviour
 
     MaterialPropertyBlock block;
     Vector3 fanAxis = Vector3.up;
+    float mainLightIntensity = -1f;
 
     void Reset() => AutoAssign();
 
@@ -53,6 +60,7 @@ public class GeneratorVisuals : MonoBehaviour
         if (lightsOn == null) AutoAssign();
         block = new MaterialPropertyBlock();
         if (fan != null) fanAxis = fan.InverseTransformDirection(transform.up);
+        if (mainLight != null) mainLightIntensity = mainLight.intensity;
         SetState(initialState);
     }
 
@@ -83,6 +91,18 @@ public class GeneratorVisuals : MonoBehaviour
 
         if (beacon != null && UnderAttack)
             beacon.SetActive(Mathf.Repeat(Time.time * beaconBlinkRate, 1f) < 0.5f);
+
+        if (mainLight != null && mainLightIntensity > 0f)
+        {
+            float f = 1f;
+            if (State == GeneratorVisualState.Operativo && Progress <= damageThreshold)
+            {
+                // Parpadeo irregular de un equipo que falla: ruido rápido con caídas breves.
+                float n = Mathf.PerlinNoise(Time.time * damagedFlickerRate, 0.37f);
+                f = n < 0.35f ? damagedFlickerMin : Mathf.Lerp(0.7f, 1f, n);
+            }
+            mainLight.intensity = mainLightIntensity * f;
+        }
     }
 
     void Refresh()

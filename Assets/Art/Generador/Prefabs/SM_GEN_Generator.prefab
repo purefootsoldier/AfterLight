@@ -118,6 +118,8 @@ MonoBehaviour:
   repairColor: {r: 0.9490196, g: 0.72156864, b: 0.35686275, a: 1}
   energyColor: {r: 0.54901963, g: 0.79607844, b: 0.60784316, a: 1}
   dangerColor: {r: 1, g: 0.34901962, b: 0.39215687, a: 1}
+  damagedFlickerRate: 7
+  damagedFlickerMin: 0.25
 --- !u!114 &7449521087366012337
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -155,7 +157,7 @@ Light:
   serializedVersion: 13
   m_Type: 2
   m_Color: {r: 0.9254902, g: 0.91764706, b: 0.89411765, a: 1}
-  m_Intensity: 1
+  m_Intensity: 5
   m_Range: 9
   m_SpotAngle: 30
   m_InnerSpotAngle: 21.80208

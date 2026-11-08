@@ -240,8 +240,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1562955631000153993}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.22495104, y: 0, z: 0, w: 0.97437006}
-  m_LocalPosition: {x: 0.15, y: 0.35, z: 0.3}
+  m_LocalRotation: {x: 0.25881907, y: 0, z: 0, w: 0.9659259}
+  m_LocalPosition: {x: 0.15, y: 0.35, z: 0.9}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -257,11 +257,11 @@ Light:
   m_Enabled: 1
   serializedVersion: 13
   m_Type: 0
-  m_Color: {r: 1, g: 0.96, b: 0.88, a: 1}
+  m_Color: {r: 0.92, g: 0.95, b: 1, a: 1}
   m_Intensity: 30
-  m_Range: 16
-  m_SpotAngle: 72
-  m_InnerSpotAngle: 36
+  m_Range: 10
+  m_SpotAngle: 60
+  m_InnerSpotAngle: 30
   m_CookieSize2D: {x: 0.5, y: 0.5}
   m_Shadows:
     m_Type: 2
@@ -616,6 +616,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::AfterLight.PlayerMovement
   playerController: {fileID: 7082014529094652708}
   playerCombat: {fileID: 9006682567605004779}
+  RunByDefault: 1
 --- !u!114 &7082014529094652708
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -632,6 +633,8 @@ MonoBehaviour:
   WalkSpeed: 1.8
   MaxSprintAngle: 100
   TurnSpeed: 1080
+  AimHeight: 0.37
+  AimDeadRadius: 0.5
   Gravity: -20
 --- !u!114 &9006682567605004779
 MonoBehaviour:
@@ -709,6 +712,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: cf1a398f0ba174a4081b42772e7e4fc7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::AfterLight.PlayerHealth
+  EsperaRegeneracion: 5
+  RegeneracionPorSegundo: 2
 --- !u!114 &8015714873269789903
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -726,6 +731,10 @@ MonoBehaviour:
   BeamAngle: 60
   DamageBonus: 0.25
   WeaknessPersistence: 0.5
+  AlcancePorGenerador: 1
+  AperturaPorGenerador: 5
+  IntensidadSinCarga: 0.15
+  AlcanceSinCarga: 0.5
 --- !u!114 &2161330062484975020
 MonoBehaviour:
   m_ObjectHideFlags: 0

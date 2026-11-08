@@ -5,7 +5,8 @@ namespace AfterLight
     // Batería de la linterna (GDD: Economía y Recursos; AfterLight_Stats.xlsx > Batería).
     // - Capacidad 100. La linterna, siempre encendida, gasta 0.5/s (200 s con la batería llena).
     // - Se recarga solo cerca de un generador operativo (su radio y velocidad de recarga).
-    // - Vacía, la linterna se apaga (sin luz ni debilidad) y empieza un margen de 5 s: si sigue vacía, Game Over «Sin luz».
+    // - Vacía, la linterna deja de debilitar pero sigue proyectando un poco de luz (GDD), y empieza un margen de 5 s:
+    //   si sigue vacía, Game Over «Sin luz».
     //   Recuperar algo de carga cancela y reinicia ese margen.
     // Las cartas CAR-004, CAR-005 y CAR-007 cambian capacidad, consumo y margen (UpgradeSystem).
     public class BatterySystem : MonoBehaviour
@@ -55,7 +56,7 @@ namespace AfterLight
                 }
                 else _vaciaDesde = -1f;
             }
-            if (Linterna != null && Linterna.Luz != null) Linterna.Luz.enabled = !Empty;
+            if (Linterna != null) Linterna.SinCarga = Empty;
             ActualizarHUD();
         }
 

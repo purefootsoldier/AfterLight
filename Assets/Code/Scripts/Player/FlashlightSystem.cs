@@ -3,11 +3,13 @@ using UnityEngine;
 
 namespace AfterLight
 {
-    // Efecto debilitante de la linterna (GDD: los enemigos iluminados reciben +25 % de daño y la debilidad persiste 0.5 s
-    // al salir del haz). Cada fotograma marca como iluminadas las entidades con Health dentro del cono y a la vista.
-    // Valores a escala del prototipo (AfterLight_Stats.xlsx, hoja del prototipo: 8 m y 60°). La batería todavía no
-    // existe, así que la linterna está siempre encendida. Las cartas CAR-008 a CAR-011 cambian estos valores, y el
-    // alcance y la apertura también agrandan la luz visible.
+    // Linterna (GDD: Mecánicas > Linterna y batería; Entornos > Iluminación). Siempre encendida y orientada con el apuntado.
+    // - Efecto: las entidades con Health dentro del cono y a la vista quedan debilitadas (+25 % de daño) mientras las
+    //   ilumina y 0.5 s después de salir del haz.
+    // - Alcance y apertura base: 8 m y 60° (AfterLight_Stats.xlsx). Se suman las cartas CAR-008 a CAR-011 y, como propone
+    //   el GDD, 1 m y 5° por cada generador operativo.
+    // - La luz visible sigue al área de efecto: crece lo mismo que el alcance y la apertura.
+    // - Sin carga (BatterySystem) deja de debilitar, pero sigue proyectando un poco de luz.
     public class FlashlightSystem : MonoBehaviour
     {
         [Tooltip("Luz focal del soldado (hijo «Linterna»)")] public Light Luz;
@@ -16,7 +18,22 @@ namespace AfterLight
         [Tooltip("Daño extra que reciben las entidades iluminadas (0.25 = +25 %)")] public float DamageBonus = 0.25f;
         [Tooltip("Segundos de debilidad después de salir del haz")] public float WeaknessPersistence = 0.5f;
 
-        private float _rangoBase, _anguloBase, _luzRangoBase, _luzAnguloBase;
+        [Header("Generadores (propuesta del GDD)")]
+        [Tooltip("Metros de alcance que suma cada generador operativo")] public float AlcancePorGenerador = 1f;
+        [Tooltip("Grados de apertura que suma cada generador operativo")] public float AperturaPorGenerador = 5f;
+
+        [Header("Sin carga")]
+        [Tooltip("Fracción de la intensidad que conserva la luz con la batería vacía")]
+        [Range(0f, 1f)] public float IntensidadSinCarga = 0.15f;
+        [Tooltip("Fracción del alcance de la luz con la batería vacía")]
+        [Range(0f, 1f)] public float AlcanceSinCarga = 0.5f;
+
+        // Lo pone BatterySystem: con la batería vacía la luz se queda tenue y no debilita.
+        public bool SinCarga { get; set; }
+
+        private float _rangoBase, _anguloBase, _luzRangoBase, _luzAnguloBase, _luzInteriorBase, _luzIntensidadBase;
+        private float _extraAlcance, _extraApertura;
+        private bool _listo;      // valores base guardados (Awake)
         private readonly Collider[] _cercanos = new Collider[48];
         private readonly HashSet<Health> _vistas = new HashSet<Health>();
         private Health _propia;
@@ -30,22 +47,44 @@ namespace AfterLight
             }
             _propia = GetComponent<Health>();
             _rangoBase = Range; _anguloBase = BeamAngle;
-            if (Luz != null) { _luzRangoBase = Luz.range; _luzAnguloBase = Luz.spotAngle; }
+            if (Luz != null)
+            {
+                _luzRangoBase = Luz.range; _luzAnguloBase = Luz.spotAngle;
+                _luzInteriorBase = Luz.innerSpotAngle; _luzIntensidadBase = Luz.intensity;
+            }
+            _listo = true;
         }
 
-        // La luz visible crece lo mismo que el área de efecto.
+        // Cartas de la linterna (UpgradeSystem): alcance y apertura que se suman a la base.
         public void AplicarMejoras(float extraAlcance, float extraApertura)
         {
-            Range = _rangoBase + extraAlcance;
-            BeamAngle = _anguloBase + extraApertura;
+            _extraAlcance = extraAlcance;
+            _extraApertura = extraApertura;
+            Recalcular();
+        }
+
+        private void Recalcular()
+        {
+            if (!_listo) return;
+            int generadores = 0;
+            foreach (var g in Generador.Todos) if (g != null && g.Operativo) generadores++;
+            float alcance = _extraAlcance + generadores * AlcancePorGenerador;
+            float apertura = _extraApertura + generadores * AperturaPorGenerador;
+            Range = _rangoBase + alcance;
+            BeamAngle = _anguloBase + apertura;
             if (Luz == null) return;
-            Luz.range = _luzRangoBase + extraAlcance;
-            Luz.spotAngle = Mathf.Min(179f, _luzAnguloBase + extraApertura);
+            Luz.enabled = true;
+            float angulo = Mathf.Min(179f, _luzAnguloBase + apertura);
+            Luz.spotAngle = angulo;
+            Luz.innerSpotAngle = _luzAnguloBase > 0f ? angulo * _luzInteriorBase / _luzAnguloBase : angulo * 0.5f;
+            Luz.range = (_luzRangoBase + alcance) * (SinCarga ? AlcanceSinCarga : 1f);
+            Luz.intensity = _luzIntensidadBase * (SinCarga ? IntensidadSinCarga : 1f);
         }
 
         private void Update()
         {
-            if (Juego.EntradaBloqueada || (Luz != null && !Luz.enabled)) return;
+            Recalcular();
+            if (Juego.EntradaBloqueada || SinCarga) return;
             Vector3 origen = Luz != null ? Luz.transform.position : transform.position + Vector3.up * 1.3f;
             Vector3 frente = transform.forward;      // la linterna apunta hacia donde mira el soldado, en horizontal
             frente.y = 0f; frente.Normalize();

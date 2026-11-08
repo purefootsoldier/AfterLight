@@ -10,6 +10,7 @@ using Object = UnityEngine.Object;
 // - Texturas T_CRB_*, T_LAB_*, T_CRY_* y T_GEN_*: filtrado Point, sin mipmaps ni compresión (acabado pixelado).
 //   Los mapas *_MetallicSmoothness se importan como datos lineales (sin sRGB).
 // - Modelos SM_CRB_*, SM_LAB_*, SM_CRY_* y SM_GEN_*: cada hijo *_COL<n> se convierte en un BoxCollider de su padre y se elimina.
+// - Hijos *_Cristales: los cristales de la Cáscara, con sus materiales Cascara_Cristal_Cube*.mat (Materials/Enemigos).
 // - Hijos TRG_*: conservan su GameObject, pierden la malla y reciben un BoxCollider en modo trigger.
 // - Hijos FX_Luz_Emergencia*: reciben una luz puntual roja de poco alcance (regla R5 del plano: solo marcan las esquinas del anillo).
 // - Menú AfterLight > Crear prefabs: un prefab por modelo en la carpeta Prefabs; el generador
@@ -30,9 +31,35 @@ public class CerberusKitImporter : AssetPostprocessor
         if (Path.GetFileNameWithoutExtension(file).EndsWith("_MetallicSmoothness")) importer.sRGBTexture = false;
     }
 
+    // Los cristales del kit son los de la Cáscara (hijo <pieza>_Cristales): usan sus mismos materiales.
+    static readonly string[] CristalesCascara = { "Cascara_Cristal_Cube", "Cascara_Cristal_Cube_002", "Cascara_Cristal_Cube_003", "Cascara_Cristal_Cube_004" };
+    const string CristalesDir = "Assets/Art/Materials/Enemigos/";
+
+    // Cambia los materiales que trae el FBX con esos nombres por los de la Cáscara (assets de Materials/Enemigos).
+    void UsarMaterialesCascara(GameObject root)
+    {
+        var mats = new Dictionary<string, Material>();
+        foreach (var nombre in CristalesCascara)
+        {
+            string ruta = CristalesDir + nombre + ".mat";
+            context.DependsOnSourceAsset(ruta);
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(ruta);
+            if (mat != null) mats[nombre] = mat;
+        }
+        foreach (var r in root.GetComponentsInChildren<Renderer>(true))
+        {
+            var lista = r.sharedMaterials;
+            bool cambio = false;
+            for (int i = 0; i < lista.Length; i++)
+                if (lista[i] != null && mats.TryGetValue(lista[i].name, out var m)) { lista[i] = m; cambio = true; }
+            if (cambio) r.sharedMaterials = lista;
+        }
+    }
+
     void OnPostprocessModel(GameObject root)
     {
         if (!ModelPrefixes.Any(root.name.StartsWith)) return;
+        UsarMaterialesCascara(root);
 
         var colliders = new List<Transform>();
         var triggers = new List<Transform>();

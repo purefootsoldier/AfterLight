@@ -20,6 +20,7 @@ public static class ProgresionSetup
     const string DataDir = "Assets/Level/Data/Mejoras";
     const string IconDir = "Assets/Art/UI/Mejoras/";
     const string CristalPath = "Assets/Level/Prefabs/Cristal.prefab";
+    const string PickupPath = "Assets/Art/Kit_CERBERUS/FBX/SM_CRY_Pickup.fbx";
     const string PlayerPrefab = "Assets/Level/Prefabs/Jugador.prefab";
     const string MapScene = "Assets/Level/Scenes/CentroHades.unity";
     static readonly Color Violeta = new Color32(0xC1, 0x8A, 0xFF, 0xFF);
@@ -120,9 +121,18 @@ public static class ProgresionSetup
             var visual = new GameObject("Visual").transform;
             visual.SetParent(root.transform, false);
             visual.localPosition = new Vector3(0f, 0.45f, 0f);
-            // Caras geométricas: un octaedro alargado hecho con un cubo girado y una punta.
-            Pieza(visual, "Cuerpo", new Vector3(0f, 0f, 0f), new Vector3(45f, 0f, 45f), new Vector3(0.2f, 0.2f, 0.2f), mat);
-            Pieza(visual, "Punta", new Vector3(0f, 0.12f, 0f), new Vector3(45f, 0f, 45f), new Vector3(0.11f, 0.11f, 0.11f), mat);
+            // El cristal de la Cáscara (SM_CRY_Pickup del kit); sin el kit, un octaedro de cubos girados.
+            var pickup = AssetDatabase.LoadAssetAtPath<GameObject>(PickupPath);
+            if (pickup != null)
+            {
+                var modelo = (GameObject)PrefabUtility.InstantiatePrefab(pickup, visual);
+                modelo.name = "Cuerpo";
+            }
+            else
+            {
+                Pieza(visual, "Cuerpo", new Vector3(0f, 0f, 0f), new Vector3(45f, 0f, 45f), new Vector3(0.2f, 0.2f, 0.2f), mat);
+                Pieza(visual, "Punta", new Vector3(0f, 0.12f, 0f), new Vector3(45f, 0f, 45f), new Vector3(0.11f, 0.11f, 0.11f), mat);
+            }
             c.Visual = visual;
             var luz = new GameObject("Luz").AddComponent<Light>();
             luz.transform.SetParent(visual, false);

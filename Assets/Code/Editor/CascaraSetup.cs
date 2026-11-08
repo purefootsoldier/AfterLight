@@ -10,7 +10,7 @@ using UnityEngine.SceneManagement;
 // Menú AfterLight > Montar enemigo Cáscara:
 // - Prefab Assets/Level/Prefabs/Cascara.prefab: el hijo "Cuerpo" es el modelo animado si ya se exportó a
 //   Assets/Art/Models/Cascara (CascaraModeloSetup) y, si no, el cuerpo provisional de primitivas; NavMeshAgent,
-//   CapsuleCollider, Health, Cascara y la luz roja que anuncia el golpe. Si el prefab ya existe solo se rehace "Cuerpo"
+//   CapsuleCollider, Health y Cascara (sin luz de aviso: el golpe se anuncia con la animación). Si el prefab ya existe solo se rehace "Cuerpo"
 //   y se conservan los valores del Inspector.
 // - Jugador.prefab: Health (100) y PlayerHealth, que mueven la barra de vida del HUD y abren el Game Over.
 // - CentroHades.unity: objeto raíz "Enemigos" con el DirectorIA, que compra Cáscaras con tickets (reemplaza solo ese objeto).
@@ -77,13 +77,10 @@ public static class CascaraSetup
             var c = Componente<Cascara>(root);
             if (!existia) vida.MaxHealth = 60f;    // propuesta: tres disparos del arma inicial
 
+            // Sin luz roja de aviso: dejaba un círculo rojo en el suelo. El golpe se anuncia con la animación de preparar.
             var senal = root.transform.Find("Senal");
-            if (senal == null) { senal = new GameObject("Senal").transform; senal.SetParent(root.transform, false); }
-            senal.localPosition = new Vector3(0f, 1.3f, 0.45f);
-            var luz = senal.GetComponent<Light>();
-            if (luz == null) luz = senal.gameObject.AddComponent<Light>();
-            luz.type = LightType.Point; luz.range = 3f; luz.color = HUD.Rojo; luz.shadows = LightShadows.None; luz.enabled = false;
-            c.TelegraphLight = luz;
+            if (senal != null) Object.DestroyImmediate(senal.gameObject);
+            c.TelegraphLight = null;
             c.FlashRenderers = cuerpo.GetComponentsInChildren<Renderer>();
             c.Animator = animador;
 

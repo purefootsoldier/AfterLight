@@ -180,7 +180,7 @@ namespace AfterLight
             if (Estado == EstadoCascara.AdquirirObjetivo || Estado == EstadoCascara.Buscar) Cambiar(EstadoCascara.Perseguir);
         }
 
-        private void VolverAlJugador()
+        protected void VolverAlJugador()
         {
             ObjetivoGenerador = null;
             _agent.stoppingDistance = AttackRange * 0.8f;
@@ -205,11 +205,7 @@ namespace AfterLight
                 return;
             }
             if (Juego.EntradaBloqueada) return;
-            if (ObjetivoGenerador != null && !ObjetivoGenerador.Operativo && Estado != EstadoCascara.Atacar)
-            {
-                VolverAlJugador();
-                if (Acechar && _jugador != null) Alertar(_jugador.position);
-            }
+            DecidirObjetivo();
 
             bool visible = Ve();
             if (visible)
@@ -269,7 +265,27 @@ namespace AfterLight
             Parametro(SpeedId, _agent.velocity.magnitude);
         }
 
-        private void Cambiar(EstadoCascara nuevo)
+        // Elige a quién va cada fotograma, antes de la máquina de estados. La Cáscara deja un generador que ya no está
+        // operativo y vuelve a por el soldado; la Quimera lo sobrescribe (prioriza los generadores).
+        protected virtual void DecidirObjetivo()
+        {
+            if (ObjetivoGenerador != null && !ObjetivoGenerador.Operativo && Estado != EstadoCascara.Atacar)
+            {
+                VolverAlJugador();
+                if (Acechar && _jugador != null) Alertar(_jugador.position);
+            }
+        }
+
+        // Si al recibir un disparo mientras ataca un generador lo deja para ir a por el soldado.
+        protected virtual bool DejaGeneradorAlSerHerida => true;
+
+        protected Transform Jugador => _jugador;
+
+        // Preparando, golpeando o recuperándose: no cambia de objetivo a medias.
+        protected bool EnAtaque => Estado == EstadoCascara.PrepararAtaque || Estado == EstadoCascara.Atacar ||
+                                   Estado == EstadoCascara.Recuperarse;
+
+        protected void Cambiar(EstadoCascara nuevo)
         {
             if (Estado == EstadoCascara.Morir) return;
             Estado = nuevo;
@@ -336,7 +352,7 @@ namespace AfterLight
             Disparador(GolpeadoId);
             Sonido.Reproducir(_fuente, SonidoDano);
             // Herida mientras ataca un generador: deja el generador y va a por el soldado.
-            if (ObjetivoGenerador != null) VolverAlJugador();
+            if (ObjetivoGenerador != null && DejaGeneradorAlSerHerida) VolverAlJugador();
             // Un disparo le revela dónde está el jugador.
             if (ObjetivoValido())
             {
@@ -456,7 +472,7 @@ namespace AfterLight
         }
 
         // ---------- Utilidades ----------
-        private float DistanciaPlana(Vector3 p)
+        protected float DistanciaPlana(Vector3 p)
         {
             Vector3 d = p - transform.position;
             d.y = 0f;

@@ -101896,6 +101896,11 @@ MonoBehaviour:
     Costo: 1
     DesdeSegundo: 0
     Peso: 1
+  - Nombre: Quimera
+    Prefab: {fileID: 2922161627943270948, guid: d1a003a43eac9844998a033b559d9ddd, type: 3}
+    Costo: 3
+    DesdeSegundo: 90
+    Peso: 0.5
   TicketsIniciales: 3
   IngresoInicial: 0.25
   IngresoFinal: 1

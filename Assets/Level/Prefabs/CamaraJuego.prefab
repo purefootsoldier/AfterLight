@@ -13,6 +13,7 @@ GameObject:
   - component: {fileID: 1765476125277866558}
   - component: {fileID: 8256265446584978382}
   - component: {fileID: 164270109951815559}
+  - component: {fileID: 5506651600154755509}
   m_Layer: 0
   m_Name: CamaraJuego
   m_TagString: MainCamera
@@ -151,6 +152,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::AfterLight.CamaraSeguimiento
   Objetivo: {fileID: 0}
+  EncuadreDeLaEscena: 1
   Inclinacion: 56
   Distancia: 4.4
   Giro: 0
@@ -160,3 +162,23 @@ MonoBehaviour:
   ZonaMuerta: 0.15
   SuavizadoAdelanto: 4
   DuracionSacudida: 0.25
+--- !u!114 &5506651600154755509
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1054934846711184937}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7e14efc2231cde9428fbf51f71a179e4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::AfterLight.OclusionCamara
+  MaterialTransparente: {fileID: 2100000, guid: e7abe99815d27ae4a9068bb71ce87915, type: 2}
+  Opacidad: 0.25
+  Radio: 0.6
+  Alturas:
+  - 0.9
+  - 1.7
+  AlturaMinima: 1.3
+  Rapidez: 4

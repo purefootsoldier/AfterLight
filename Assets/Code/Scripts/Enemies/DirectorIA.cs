@@ -18,13 +18,22 @@ namespace AfterLight
         [Min(0f)] public float DesdeSegundo = 0f;
         [Tooltip("Probabilidad relativa frente a los demás tipos que pueda pagar")]
         [Min(0f)] public float Peso = 1f;
+        [Tooltip("Aparición garantizada: cada estos segundos (desde DesdeSegundo) el director aparta tickets hasta poder " +
+                 "pagar uno y lo genera. 0 = solo cuando el azar lo elija")]
+        [Min(0f)] public float IntervaloGarantizado = 0f;
+        [NonSerialized] public float ProximaGarantia = -1f;
     }
 
     // Director de IA por tickets (GDD: Sistemas > Director de IA, Mecánica 04).
     // - Recibe tickets con el paso del tiempo; el ingreso y el tope de tickets acumulados crecen de forma lineal
     //   durante SegundosEscalada (los 10 minutos de la partida), así que con el tiempo compra más y mejores enemigos.
     // - Cada IntervaloDecision segundos arma un grupo con los tipos del catálogo que puede pagar y que ya están
-    //   disponibles, nunca gasta más de lo que tiene y respeta MaxVivas. Si no encuentra dónde generarlo, no gasta.
+    //   disponibles, nunca gasta más de lo que tiene y respeta el tope de enemigos vivos. Si no encuentra dónde
+    //   generarlo, no gasta.
+    // - Inicio tranquilo para explorar: la primera decisión llega a los InitialDelay segundos y el tope de enemigos vivos
+    //   sube de VivasIniciales a MaxVivas durante SegundosHastaMaxVivas.
+    // - Aparición garantizada: un tipo con IntervaloGarantizado (la Quimera, cada 45 s desde el minuto 3) se genera
+    //   aunque el azar no lo elija; cuando le toca, el director ahorra tickets hasta poder pagarlo.
     // - El grupo aparece junto, lejos del jugador; una parte de los grupos va contra el generador operativo más cercano.
     // - Se detiene con la pausa, la selección de mejora y el fin de partida (Juego.EntradaBloqueada y Time.deltaTime),
     //   y mientras el jefe final esté vivo (PausarPorJefe): ni recibe tickets ni genera enemigos.
@@ -50,6 +59,10 @@ namespace AfterLight
         [Tooltip("Propuesta: enemigos por grupo al empezar")] public int GrupoInicial = 1;
         [Tooltip("Propuesta: enemigos por grupo al final de la escalada")] public int GrupoFinal = 4;
         [Tooltip("Propuesta: enemigos vivos a la vez; con más no aparecen (GDD: casos límite)")] public int MaxVivas = 12;
+        [Tooltip("Inicio tranquilo: enemigos vivos a la vez al empezar la partida; el tope sube hasta MaxVivas")]
+        public int VivasIniciales = 3;
+        [Tooltip("Segundos de partida en los que el tope de enemigos vivos pasa de VivasIniciales a MaxVivas")]
+        public float SegundosHastaMaxVivas = 240f;
         [Tooltip("Vacío = puntos al azar del NavMesh alrededor del jugador")]
         public Transform[] SpawnPoints = new Transform[0];
         [Tooltip("No aparecen más cerca del jugador que esto (m)")] public float MinDistance = 12f;
@@ -72,6 +85,9 @@ namespace AfterLight
         public int Spawned { get; private set; }
         public int Alive => _vivas.Count;
         public bool PausadoPorJefe { get; private set; }
+        // Enemigos vivos permitidos ahora: pocos al principio para que el jugador explore, hasta MaxVivas.
+        public int TopeVivas => SegundosHastaMaxVivas > 0f
+            ? Mathf.RoundToInt(Mathf.Lerp(Mathf.Min(VivasIniciales, MaxVivas), MaxVivas, Tiempo / SegundosHastaMaxVivas)) : MaxVivas;
 
         // Para que el futuro sistema del jefe y el HUD se enteren de cada aparición.
         public event Action<Cascara, TipoEnemigo> Generado;
@@ -125,14 +141,23 @@ namespace AfterLight
         private void Decidir(float k)
         {
             _vivas.RemoveAll(c => c == null || c.Health == null || c.Health.IsDead);
-            int hueco = MaxVivas - _vivas.Count;
+            int hueco = TopeVivas - _vivas.Count;
             if (hueco <= 0) return;
 
             // Arma el grupo con lo que puede pagar; se reserva el costo y solo se cobra si encuentra dónde generarlo.
             int tamano = Mathf.Min(Mathf.RoundToInt(Mathf.Lerp(GrupoInicial, GrupoFinal, k)), hueco);
             _grupo.Clear();
             int reservado = 0;
-            for (int i = 0; i < tamano; i++)
+            // Un tipo con aparición garantizada que ya toca va primero; mientras no alcanzan los tickets, el director ahorra
+            // (no compra nada) hasta poder pagarlo.
+            var garantizado = GarantizadoPendiente();
+            if (garantizado != null)
+            {
+                if (Tickets < garantizado.Costo) return;
+                _grupo.Add(garantizado);
+                reservado += garantizado.Costo;
+            }
+            for (int i = _grupo.Count; i < tamano; i++)
             {
                 var tipo = Elegir(Tickets - reservado);
                 if (tipo == null) break;
@@ -141,6 +166,7 @@ namespace AfterLight
             }
             if (_grupo.Count == 0 || !BuscarPunto(out Vector3 punto)) return;
 
+            if (garantizado != null) garantizado.ProximaGarantia = Tiempo + garantizado.IntervaloGarantizado;
             Generador generador = Random.value < ProporcionContraGeneradores ? Generador.MasCercanoOperativo(punto) : null;
             foreach (var tipo in _grupo)
             {
@@ -153,6 +179,17 @@ namespace AfterLight
                 }
                 Generar(tipo, sitio, generador);
             }
+        }
+
+        private TipoEnemigo GarantizadoPendiente()
+        {
+            foreach (var t in Catalogo)
+            {
+                if (t == null || t.Prefab == null || t.IntervaloGarantizado <= 0f || Tiempo < t.DesdeSegundo) continue;
+                if (t.ProximaGarantia < 0f) t.ProximaGarantia = t.DesdeSegundo;      // la primera, en cuanto se habilita
+                if (Tiempo >= t.ProximaGarantia) return t;
+            }
+            return null;
         }
 
         // Elige al azar, según su peso, uno de los tipos disponibles que se pueden pagar con «presupuesto».
@@ -239,7 +276,7 @@ namespace AfterLight
         {
             if (!MostrarDepuracion || !Debug.isDebugBuild) return;
             GUI.Label(new Rect(10f, 10f, 420f, 22f),
-                $"Director  t={Tiempo:0}s  tickets={Tickets:0.0}/{Tope:0}  +{Ingreso:0.00}/s  vivas={Alive}/{MaxVivas}  gastados={TicketsGastados}" +
+                $"Director  t={Tiempo:0}s  tickets={Tickets:0.0}/{Tope:0}  +{Ingreso:0.00}/s  vivas={Alive}/{TopeVivas}  gastados={TicketsGastados}" +
                 (PausadoPorJefe ? "  [jefe]" : ""));
         }
 

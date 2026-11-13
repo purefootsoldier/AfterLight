@@ -69,6 +69,7 @@ namespace AfterLight
 
         public void TryShoot()
         {
+            if (Juego.EntradaBloqueada || Time.frameCount == PantallaOpciones.FrameCerrado) return;
             if (IsReloading || _ammo <= 0)
             {
                 if (Time.time >= _nextShotTime) { _nextShotTime = Time.time + 1f / FireRate; DryFire?.Invoke(); }
@@ -81,7 +82,8 @@ namespace AfterLight
             _ammo--;
             if (_ammo == 0) StartReload();
 
-            Projectile bullet = Instantiate(BulletPrefab, SpawnPoint(), Quaternion.LookRotation(transform.forward));
+            Vector3 origen = SpawnPoint();
+            Projectile bullet = Instantiate(BulletPrefab, origen, Quaternion.LookRotation(DireccionDisparo(origen)));
             bullet.Launch(Damage, Range);
 
             Sonido.Reproducir(_fuente, SonidoDisparo);
@@ -107,8 +109,28 @@ namespace AfterLight
             return origin;
         }
 
+        // En horizontal, de la boca al punto bajo el cursor. Si el cursor está encima del soldado, más cerca que la boca o
+        // muy de lado (el soldado aún está girando más de MaxDesvio grados), sale hacia donde mira el soldado.
+        [Tooltip("Grados máximos entre hacia donde mira el soldado y hacia el cursor para disparar directo al cursor")]
+        public float MaxDesvio = 50f;
+        private PlayerController _controller;
+
+        private Vector3 DireccionDisparo(Vector3 origen)
+        {
+            if (_controller == null) _controller = GetComponent<PlayerController>();
+            Vector3 frente = transform.forward; frente.y = 0f; frente.Normalize();
+            if (_controller == null || !_controller.HasAimPoint) return frente;
+            Vector3 alCursor = _controller.AimPoint - origen; alCursor.y = 0f;
+            Vector3 cuerpoAlCursor = _controller.AimPoint - transform.position; cuerpoAlCursor.y = 0f;
+            Vector3 cuerpoABoca = origen - transform.position; cuerpoABoca.y = 0f;
+            if (cuerpoAlCursor.magnitude <= cuerpoABoca.magnitude + 0.3f || alCursor.sqrMagnitude < 1e-4f) return frente;
+            alCursor.Normalize();
+            return Vector3.Angle(frente, alCursor) <= MaxDesvio ? alCursor : frente;
+        }
+
         public void TryReload()
         {
+            if (Juego.EntradaBloqueada) return;
             if (IsReloading || _ammo >= MagazineSize) return;
             StartReload();
         }

@@ -8,7 +8,10 @@ namespace AfterLight
     // - La racha cuenta eliminaciones seguidas sin recibir daño: un golpe la vuelve a cero.
     // - Al juntar los cristales del nivel (5 el primero y 3 más por cada siguiente) se abre «Elige una mejora» con la
     //   partida en pausa. Al confirmar se aplica la carta, se sube de nivel y el contador vuelve a cero, sobrantes incluidos.
-    // Va en el Jugador y pinta nivel, cristales y racha en el HUD.
+    // - Potenciadores de racha (GDD: Economía y Recursos > Rachas y potenciadores): al llegar a 5, 10 y 20 eliminaciones
+    //   se activan +15 % de daño, +15 % de cadencia y +10 % de velocidad al correr. Se acumulan y duran mientras dure la
+    //   racha: recibir daño los anula todos.
+    // Va en el Jugador y pinta nivel, cristales, racha y potenciadores en el HUD.
     [RequireComponent(typeof(UpgradeSystem))]
     public class ProgressionSystem : MonoBehaviour
     {
@@ -25,6 +28,11 @@ namespace AfterLight
         public float Radio => RadioRecoleccion + RadioExtra;
         public bool EsperandoMejora { get; private set; }
 
+        [Header("Potenciadores de racha")]
+        [Tooltip("Eliminaciones seguidas sin recibir daño para cada potenciador")] public int RachaDano = 5, RachaCadencia = 10, RachaVelocidad = 20;
+        [Tooltip("Fracción que suma cada potenciador sobre la estadística base (0.15 = +15 %)")]
+        public float BonoDano = 0.15f, BonoCadencia = 0.15f, BonoVelocidad = 0.10f;
+
         public static ProgressionSystem Actual { get; private set; }
         public event Action<int> NivelSubido;
 
@@ -35,7 +43,7 @@ namespace AfterLight
             Actual = this;
             _mejoras = GetComponent<UpgradeSystem>();
             var vida = GetComponent<Health>();
-            if (vida != null) vida.Damaged += (dano, _) => { if (dano > 0f) { Racha = 0; ActualizarHUD(); } };
+            if (vida != null) vida.Damaged += (dano, _) => { if (dano > 0f && Racha > 0) { Racha = 0; ActualizarPotenciadores(); ActualizarHUD(); } };
         }
 
         private void OnEnable() => Cascara.Eliminada += AlEliminar;
@@ -45,6 +53,7 @@ namespace AfterLight
         private void AlEliminar(Cascara enemigo)
         {
             Racha++;
+            ActualizarPotenciadores();
             if (CristalPrefab != null)
             {
                 for (int i = 0; i < enemigo.Cristales; i++)
@@ -93,6 +102,17 @@ namespace AfterLight
             Cristales = 0;
             ActualizarHUD();
             NivelSubido?.Invoke(Nivel);
+        }
+
+        private void ActualizarPotenciadores()
+        {
+            bool dano = Racha >= RachaDano, cadencia = Racha >= RachaCadencia, velocidad = Racha >= RachaVelocidad;
+            _mejoras.SetPotenciadores(dano ? BonoDano : 0f, cadencia ? BonoCadencia : 0f, velocidad ? BonoVelocidad : 0f);
+            var partes = new System.Collections.Generic.List<string>();
+            if (dano) partes.Add($"+{BonoDano * 100f:0}% DAÑO");
+            if (cadencia) partes.Add($"+{BonoCadencia * 100f:0}% CADENCIA");
+            if (velocidad) partes.Add($"+{BonoVelocidad * 100f:0}% VELOCIDAD");
+            if (HUD.Actual != null) HUD.Actual.SetPotenciadores(string.Join("  ·  ", partes));
         }
 
         private void ActualizarHUD()

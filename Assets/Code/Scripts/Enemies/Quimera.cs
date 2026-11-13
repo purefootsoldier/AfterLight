@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.AI;
 
 namespace AfterLight
 {
@@ -10,6 +11,10 @@ namespace AfterLight
     //   (camina hacia él o sigue golpeándolo, según la distancia). Un golpe empezado se termina antes de cambiar.
     // - Recibir disparos no la distrae del generador: solo la zona de peligro decide.
     // - Si no queda ningún generador operativo, se comporta como una Cáscara lenta y busca al soldado.
+    // - Evasión lateral (GDD: Reglas de evasión): al recibir luz, con la habilidad lista y sin estar atacando, se desplaza
+    //   rápido hacia un costado para salir del cono. Prueba un lado al azar y, si está bloqueado, el otro; si los dos lo
+    //   están, sigue con lo suyo y no gasta la habilidad. No atraviesa paredes ni obstáculos (se mueve por el NavMesh), no
+    //   es invulnerable y la recarga se detiene con la pausa. No interrumpe un golpe empezado.
     // Hereda de la Cáscara la máquina de estados, el golpe con preparación visible, el sonido, el destello, la debilidad
     // por la linterna, la muerte y el aviso Cascara.Eliminada (cristales y racha). Los valores son propuestas.
     public class Quimera : Cascara
@@ -22,6 +27,16 @@ namespace AfterLight
         [Tooltip("Segundos entre búsquedas de un generador operativo cuando no tiene ninguno")]
         public float IntervaloBusquedaGenerador = 1f;
 
+        [Header("Evasión lateral")]
+        [Tooltip("Metros que se desplaza hacia el costado")] public float DistanciaEvasion = 3f;
+        [Tooltip("Segundos que dura el desplazamiento")] public float DuracionEvasion = 0.35f;
+        [Tooltip("Segundos de recarga desde que evade")] public float RecargaEvasion = 6f;
+
+        public bool Evadiendo => _evasionHasta > Time.time;
+        protected override bool MovimientoPropio => Evadiendo;
+        private float _evasionHasta = -1f, _evasionLista;
+        private Vector3 _direccionEvasion;
+
         public bool JugadorEnZona { get; private set; }
 
         private Generador _generador;
@@ -33,6 +48,7 @@ namespace AfterLight
 
         protected override void DecidirObjetivo()
         {
+            if (ActualizarEvasion()) return;
             // Zona de peligro: esfera alrededor de la Quimera. Con el soldado dentro va a por él.
             var jugador = Jugador;
             if (jugador != _jugadorCache) { _jugadorCache = jugador; _vidaJugador = jugador != null ? jugador.GetComponentInParent<Health>() : null; }
@@ -80,6 +96,46 @@ namespace AfterLight
                 VolverAlJugador();
                 if (Acechar && jugador != null) Alertar(jugador.position);
             }
+        }
+
+        // Devuelve true mientras esquiva (ese fotograma no decide nada más). Time.time no avanza en pausa: la recarga
+        // tampoco.
+        private bool ActualizarEvasion()
+        {
+            var agente = Agente;
+            if (agente == null || !agente.enabled || !agente.isOnNavMesh) return false;
+            if (Evadiendo)
+            {
+                agente.Move(_direccionEvasion * (DistanciaEvasion / Mathf.Max(DuracionEvasion, 0.01f)) * Time.deltaTime);
+                if (!Evadiendo) agente.isStopped = false;
+                return true;
+            }
+            if (agente.isStopped && Estado == EstadoCascara.Perseguir) agente.isStopped = false;   // acaba de terminar
+            if (EnAtaque || Health == null || !Health.Iluminada || Time.time < _evasionLista) return false;
+
+            // Hacia un costado respecto a la línea entre el soldado (la luz) y la Quimera.
+            Vector3 desdeLuz = Jugador != null ? transform.position - Jugador.position : transform.forward;
+            desdeLuz.y = 0f;
+            if (desdeLuz.sqrMagnitude < 1e-4f) desdeLuz = transform.forward;
+            Vector3 lado = Vector3.Cross(Vector3.up, desdeLuz.normalized);
+            if (Random.value < 0.5f) lado = -lado;
+            if (!LadoLibre(lado))
+            {
+                lado = -lado;
+                if (!LadoLibre(lado)) return false;          // los dos bloqueados: comportamiento normal, sin gastarla
+            }
+            _direccionEvasion = lado;
+            _evasionHasta = Time.time + DuracionEvasion;
+            _evasionLista = Time.time + RecargaEvasion;
+            agente.isStopped = true;
+            agente.velocity = Vector3.zero;
+            return true;
+        }
+
+        private bool LadoLibre(Vector3 lado)
+        {
+            Vector3 desde = transform.position;
+            return !NavMesh.Raycast(desde, desde + lado * DistanciaEvasion, out _, NavMesh.AllAreas);
         }
 
         private void OnDrawGizmos()

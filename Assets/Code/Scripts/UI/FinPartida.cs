@@ -6,8 +6,9 @@ using UnityEngine.SceneManagement;
 namespace AfterLight
 {
     // Pantallas de fin de partida: Game Over («Operativo caído» / «Sin luz») con Reintentar y Menú principal, y
-    // Victoria («Información recuperada» / «Ni uno más») con Volver al menú. Todavía no hay vida ni condición de
-    // victoria que las abran: los sistemas futuros llaman a FinPartida.Actual.MostrarGameOver / MostrarVictoria.
+    // Victoria («Información recuperada» / «Ni uno más») con Volver al menú. Las abren PlayerHealth y BatterySystem
+    // (derrota) y RelojPartida al derrotar al Ascendido (victoria). En «Ni uno más» el mensaje es de Issac.
+    // El resumen usa el tiempo de RelojPartida y los registros recuperados sobre 28; sin ellos, los valores de prueba.
     // En el editor y en builds de desarrollo, F9 abre Game Over y F10 Victoria para probarlas.
     public class FinPartida : MonoBehaviour
     {
@@ -45,6 +46,10 @@ namespace AfterLight
             Juego.Terminar();
             VictoriaTitulo.text = niUnoMas ? "NI UNO MÁS" : "INFORMACIÓN RECUPERADA";
             if (mensajeEnlace != null) VictoriaMensaje.text = mensajeEnlace;
+            // Quién habla: Enlace en «Información recuperada», Issac en «Ni uno más».
+            var hablante = PanelVictoria.transform.Find("Enlace");
+            var texto = hablante != null ? hablante.GetComponent<TMP_Text>() : null;
+            if (texto != null) texto.text = niUnoMas ? "ISSAC" : "ENLACE";
             Resumen(ResumenVictoria);
             PanelVictoria.SetActive(true);
         }
@@ -52,11 +57,12 @@ namespace AfterLight
         private void Resumen(TMP_Text[] campos)
         {
             var hud = HUD.Actual;
+            var reloj = RelojPartida.Actual;
             string[] valores =
             {
-                Tiempo,
+                reloj != null ? RelojPartida.Formato(reloj.Transcurrido) : Tiempo,
                 hud != null ? hud.NivelActual.ToString() : "1",
-                Registros,
+                reloj != null ? $"{Registro.CantidadRecuperados}/{Registro.Total}" : Registros,
                 hud != null ? $"{System.Array.FindAll(hud.EstadosGenerador, e => e == EstadoGenerador.Operativo).Length}/{hud.EstadosGenerador.Length}" : "0/3",
             };
             for (int i = 0; i < campos.Length && i < valores.Length; i++) if (campos[i]) campos[i].text = valores[i];

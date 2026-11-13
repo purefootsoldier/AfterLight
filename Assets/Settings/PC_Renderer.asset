@@ -1,5 +1,27 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
+--- !u!114 &-5507638387924058464
+MonoBehaviour:
+  m_ObjectHideFlags: 1
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fa1b3f20d82a8f745ac12c94a4c7914e, type: 3}
+  m_Name: AjustesImagen
+  m_EditorClassIdentifier: Assembly-CSharp::AfterLight.AjustesImagenFeature
+  m_Active: 1
+  ajustes:
+    GammaExtremo: 1.6
+    Lineas: 150
+    Desfase: 0.0008
+    Grano: 0.015
+    Banda: 0.4
+    Vineta: 0.3
+    EnVistaEscena: 0
+  shader: {fileID: 4800000, guid: 8a06b7aa6633a2e4dac714a9e97316bb, type: 3}
 --- !u!114 &11400000
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -27,7 +49,8 @@ MonoBehaviour:
   m_RendererFeatures:
   - {fileID: 7833122117494664109}
   - {fileID: 6315355952067396896}
-  m_RendererFeatureMap: ad6b866f10d7b46c20452039c7a6a457l
+  - {fileID: -5507638387924058464}
+  m_RendererFeatureMap: ad6b866f10d7b46c20452039c7a6a457a03e7b2011f090b3l
   xrSystemData: {fileID: 0}
   postProcessData: {fileID: 11400000, guid: 41439944d30ece34e96484bdb6645b55, type: 2}
   m_AssetVersion: 3

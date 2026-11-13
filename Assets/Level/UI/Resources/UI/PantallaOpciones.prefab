@@ -7279,7 +7279,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Correr
+  m_text: Dash
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: b6ecaf863411340459bca4055ba161bd, type: 2}
   m_sharedMaterial: {fileID: 6395502243395242582, guid: b6ecaf863411340459bca4055ba161bd, type: 2}

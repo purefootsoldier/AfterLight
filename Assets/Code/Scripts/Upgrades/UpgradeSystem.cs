@@ -18,6 +18,21 @@ namespace AfterLight
         public event Action<UpgradeData, int> MejoraElegida;      // carta y su nuevo nivel
 
         private readonly Dictionary<UpgradeData, int> _niveles = new Dictionary<UpgradeData, int>();
+        // Generadores: integridad máxima y recarga de batería base de cada uno (GEN-001 y GEN-002).
+        private readonly Dictionary<Generador, Vector2> _generadoresBase = new Dictionary<Generador, Vector2>();
+
+        // Potenciadores de racha (ProgressionSystem): se suman a las cartas mientras dura la racha.
+        public float PotenciadorDano { get; private set; }
+        public float PotenciadorCadencia { get; private set; }
+        public float PotenciadorVelocidad { get; private set; }
+
+        public void SetPotenciadores(float dano, float cadencia, float velocidad)
+        {
+            if (Mathf.Approximately(dano, PotenciadorDano) && Mathf.Approximately(cadencia, PotenciadorCadencia) &&
+                Mathf.Approximately(velocidad, PotenciadorVelocidad)) return;
+            PotenciadorDano = dano; PotenciadorCadencia = cadencia; PotenciadorVelocidad = velocidad;
+            Recalcular();
+        }
         private Health _vida;
         private PlayerCombat _combate;
         private PlayerController _movimiento;
@@ -94,13 +109,13 @@ namespace AfterLight
             }
             if (_combate)
             {
-                _combate.Damage = _danoBase * (1f + Suma(UpgradeStat.DanoArma));
-                _combate.FireRate = _cadenciaBase * (1f + Suma(UpgradeStat.Cadencia));
+                _combate.Damage = _danoBase * (1f + Suma(UpgradeStat.DanoArma) + PotenciadorDano);
+                _combate.FireRate = _cadenciaBase * (1f + Suma(UpgradeStat.Cadencia) + PotenciadorCadencia);
                 _combate.ReloadTime = _recargaBase * Mathf.Max(0.1f, 1f + Suma(UpgradeStat.TiempoRecarga));
                 _combate.Range = _alcanceBase + Suma(UpgradeStat.AlcanceArma);
                 _combate.MagazineSize = _cargadorBase + Mathf.RoundToInt(Suma(UpgradeStat.Cargador));   // no rellena el cargador
             }
-            if (_movimiento) _movimiento.MovementSpeed = _velocidadBase + Suma(UpgradeStat.Velocidad);
+            if (_movimiento) _movimiento.MovementSpeed = _velocidadBase * (1f + PotenciadorVelocidad) + Suma(UpgradeStat.Velocidad);
             if (_linterna)
             {
                 _linterna.AplicarMejoras(Suma(UpgradeStat.AlcanceLinterna), Suma(UpgradeStat.AperturaHaz));
@@ -118,6 +133,13 @@ namespace AfterLight
             {
                 _reparacion.VelocidadReparacion = _reparacionBase + Suma(UpgradeStat.VelocidadReparacion);
                 _reparacion.CuracionAlRestaurar = _curacionBase + Suma(UpgradeStat.CuracionGenerador);
+            }
+            foreach (var g in Generador.Todos)
+            {
+                if (g == null) continue;
+                if (!_generadoresBase.TryGetValue(g, out var b)) _generadoresBase[g] = b = new Vector2(g.IntegridadMaxima, g.VelocidadRecarga);
+                g.SetIntegridadMaxima(b.x + Suma(UpgradeStat.IntegridadGenerador));
+                g.VelocidadRecarga = b.y + Suma(UpgradeStat.RecargaGenerador);
             }
             // CAR-006 (linterna apagada) y CAR-018 (velocidad al apuntar) no aplican en el prototipo: la linterna no se
             // apaga a voluntad y apuntar no reduce la velocidad.

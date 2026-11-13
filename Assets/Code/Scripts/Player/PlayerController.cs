@@ -6,9 +6,14 @@ namespace AfterLight
     [RequireComponent(typeof(CharacterController))]
     public class PlayerController : MonoBehaviour
     {
-        [Tooltip("Velocidad al correr, la de por defecto (Shift para caminar). La sube la mejora de velocidad")] public float MovementSpeed = 5f;
-        [Tooltip("Velocidad al caminar (disparando, hacia atrás o con Shift). SoldierAnimator acelera la animación para que los pies no patinen")]
+        [Tooltip("Velocidad al correr. La sube la mejora de velocidad")] public float MovementSpeed = 5f;
+        [Tooltip("Velocidad al caminar disparando o hacia atrás. SoldierAnimator ajusta la animación al desplazamiento")]
         public float WalkSpeed = 1.8f;
+        [Header("Dash")]
+        [Min(0.1f)] public float DistanciaDash = 3f;
+        [Min(0.05f)] public float DuracionDash = 0.2f;
+        [Tooltip("Segundos entre el inicio de dos impulsos")]
+        [Min(0.05f)] public float RecargaDash = 1.2f;
         [Tooltip("Ángulo máximo (grados) entre hacia donde mira el soldado y hacia donde se mueve para poder correr. " +
                  "Con más ángulo camina aunque vaya corriendo: no se corre hacia atrás. 100 deja correr de lado")]
         [Range(0f, 180f)] public float MaxSprintAngle = 100f;
@@ -22,9 +27,18 @@ namespace AfterLight
         [Min(0f)] public float AimDeadRadius = 0.5f;
         public float Gravity = -20f;
 
+        // Punto bajo el cursor en el plano de la boca del arma (el último válido) y si está fuera de la zona muerta.
+        // PlayerCombat dispara hacia él: así la bala va adonde apunta el cursor aunque el arma esté a un lado del cuerpo
+        // o el soldado no haya terminado de girar.
+        public Vector3 AimPoint { get; private set; }
+        public bool HasAimPoint { get; private set; }
+        public bool EnDash => _dashRestante > 0f;
+
         private CharacterController _characterController;
         private Camera _camera;
         private float _verticalVelocity;
+        private Vector3 _direccionDash;
+        private float _dashRestante, _dashDisponible;
 
         private void Awake()
         {
@@ -34,15 +48,33 @@ namespace AfterLight
 
         public void Move(Vector2 movementVector, bool sprint = false)
         {
+            if (Juego.EntradaBloqueada) return;
             Vector3 direction = CameraRelative(movementVector);
             // El soldado mira al cursor: si se mueve hacia atrás (o en diagonal hacia atrás) solo camina.
             if (sprint && direction.sqrMagnitude > 1e-4f && Vector3.Angle(transform.forward, direction) > MaxSprintAngle)
                 sprint = false;
             Vector3 move = direction * (sprint ? MovementSpeed : WalkSpeed);
             _verticalVelocity = _characterController.isGrounded ? -2f : _verticalVelocity + Gravity * Time.deltaTime;
-            move.y = _verticalVelocity;
+            Vector3 displacement = move * Time.deltaTime;
+            if (EnDash)
+            {
+                float step = Mathf.Min(Time.deltaTime, _dashRestante);
+                displacement = _direccionDash * (DistanciaDash / Mathf.Max(DuracionDash, 0.05f)) * step;
+                _dashRestante = Mathf.Max(0f, _dashRestante - step);
+            }
+            displacement.y = _verticalVelocity * Time.deltaTime;
+            _characterController.Move(displacement);
+        }
 
-            _characterController.Move(move * Time.deltaTime);
+        public bool IntentarDash(Vector2 movementVector)
+        {
+            if (Juego.EntradaBloqueada || EnDash || Time.time < _dashDisponible) return false;
+            _direccionDash = CameraRelative(movementVector);
+            if (_direccionDash.sqrMagnitude < 0.001f) _direccionDash = Vector3.ProjectOnPlane(transform.forward, Vector3.up);
+            _direccionDash.Normalize();
+            _dashRestante = Mathf.Max(DuracionDash, 0.05f);
+            _dashDisponible = Time.time + Mathf.Max(RecargaDash, _dashRestante);
+            return true;
         }
 
         public void AimAt(Vector2 screenPosition)
@@ -50,11 +82,13 @@ namespace AfterLight
             if (_camera == null) return;
             var ground = new Plane(Vector3.up, transform.position + Vector3.up * AimHeight);
             Ray ray = _camera.ScreenPointToRay(screenPosition);
-            if (!ground.Raycast(ray, out float distance)) return;
+            if (!ground.Raycast(ray, out float distance)) { HasAimPoint = false; return; }
 
-            Vector3 direction = ray.GetPoint(distance) - transform.position;
+            AimPoint = ray.GetPoint(distance);
+            Vector3 direction = AimPoint - transform.position;
             direction.y = 0f;
-            if (direction.sqrMagnitude < Mathf.Max(AimDeadRadius * AimDeadRadius, 0.01f)) return;
+            HasAimPoint = direction.sqrMagnitude >= Mathf.Max(AimDeadRadius * AimDeadRadius, 0.01f);
+            if (!HasAimPoint) return;
 
             Quaternion target = Quaternion.LookRotation(direction);
             transform.rotation = TurnSpeed > 0f ? Quaternion.RotateTowards(transform.rotation, target, TurnSpeed * Time.deltaTime) : target;

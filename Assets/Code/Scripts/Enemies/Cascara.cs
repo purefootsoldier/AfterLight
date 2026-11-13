@@ -206,6 +206,7 @@ namespace AfterLight
             }
             if (Juego.EntradaBloqueada) return;
             DecidirObjetivo();
+            if (MovimientoPropio) return;          // la Quimera esquivando: su movimiento manda este fotograma
 
             bool visible = Ve();
             if (visible)
@@ -278,6 +279,10 @@ namespace AfterLight
 
         // Si al recibir un disparo mientras ataca un generador lo deja para ir a por el soldado.
         protected virtual bool DejaGeneradorAlSerHerida => true;
+
+        // Mientras una subclase mueve al enemigo por su cuenta (la evasión de la Quimera), la máquina de estados espera.
+        protected virtual bool MovimientoPropio => false;
+        protected NavMeshAgent Agente => _agent;
 
         protected Transform Jugador => _jugador;
 

@@ -16,9 +16,10 @@ namespace AfterLight
     //   atrás del margen y qué hacer (volver a un generador operativo o reparar uno). Va por encima de la oscuridad.
     // - Generadores: un rayo sobre cada generador con su distancia, del color de su estado. Si queda fuera de la
     //   pantalla se pega al borde con una flecha hacia él; bajo ataque parpadea.
-    // - Avisos arriba al centro, donde estaba el reloj del Ascendido (que se oculta; su texto se sigue actualizando para
-    //   el resumen de la pausa): «GENERADOR BAJO ATAQUE» (nombre, integridad y distancia) y «SIN MUNICIÓN» (con el
-    //   cargador vacío, mientras se recarga). El generador manda sobre la munición; disparar sin balas sacude el aviso.
+    // - Avisos arriba al centro, debajo del reloj del Ascendido: «GENERADOR BAJO ATAQUE» (nombre, integridad y
+    //   distancia) y «SIN MUNICIÓN» (con el cargador vacío, mientras se recarga). El generador manda sobre la munición; disparar sin balas sacude el aviso.
+    // - Ascendido: al aparecer, aviso central «EL ASCENDIDO HA APARECIDO» con la zona y la distancia, y sacudida de
+    //   cámara; durante el combate, un rombo rojo con su distancia lo sigue o se pega al borde con una flecha.
     // Lo añade el HUD al empezar y construye sus elementos solo: no hace falta rehacer el prefab del HUD.
     [DefaultExecutionOrder(1000)]       // después de la cámara: los marcadores no tiemblan
     public class RetroalimentacionHUD : MonoBehaviour
@@ -57,6 +58,10 @@ namespace AfterLight
         private int _avisoTipo;              // 0 ninguno, 1 generador, 2 munición
         private float _avisoDesde = -1f, _sacudirAvisoCentralHasta = -1f;
         private readonly List<Generador> _atacados = new List<Generador>();
+        [Tooltip("Segundos que dura el aviso central cuando aparece el Ascendido")] public float AvisoJefeSegundos = 6f;
+        private Marcador _marcadorJefe;
+        private Ascendido _jefeVisto;
+        private float _avisoJefeHasta = -1f;
         private TMP_Text _vidaEtiqueta, _bateriaEtiqueta;
         private Image _vidaRelleno;
         private float _destello, _sacudirAvisoHasta = -1f, _parpadeoMunicionHasta = -1f;
@@ -119,14 +124,13 @@ namespace AfterLight
 
             _oscuridad = Capa("Oscuridad", null, Color.black);
             _vinetaBateria = Capa("VinetaBateria", SpriteVineta(), Color.black);
+            // El doble de la pantalla: al cerrarse hacia el soldado nunca queda más pequeña que ella (si no, los bordes
+            // de la pantalla quedaban sin oscurecer).
+            var rv = _vinetaBateria.rectTransform;
+            rv.anchorMin = new Vector2(-0.5f, -0.5f); rv.anchorMax = new Vector2(1.5f, 1.5f);
             _vinetaDano = Capa("VinetaDano", SpriteVineta(), RojoOscuro);
             CrearAlerta();
             CrearAviso();
-            foreach (var nombre in new[] { "RelojEtiqueta", "Reloj", "RelojFondo", "RelojBarra" })
-            {
-                var r = transform.Find(nombre);
-                if (r != null) r.gameObject.SetActive(false);
-            }
 
             var t = transform;
             _vidaEtiqueta = Buscar<TMP_Text>(t, "VidaEtiqueta");
@@ -168,9 +172,9 @@ namespace AfterLight
             Linea(_alertaRaiz, 528f, new Vector2(0f, -76f));
         }
 
-        // Aviso arriba al centro, en el hueco del reloj (que ocupaba de 72 a 141 px desde arriba): generador bajo ataque o
-        // sin munición.
-        private static readonly Vector2 PosAviso = new Vector2(0f, -106f);
+        // Aviso arriba al centro, debajo del reloj del Ascendido (que ocupa de 24 a 77 px desde arriba) o de su barra en el
+        // combate final (hasta 117 px): generador bajo ataque o sin munición.
+        private static readonly Vector2 PosAviso = new Vector2(0f, -190f);
         private void CrearAviso()
         {
             _avisoRaiz = new GameObject("AvisoCentral", typeof(RectTransform), typeof(CanvasGroup)).GetComponent<RectTransform>();
@@ -320,7 +324,7 @@ namespace AfterLight
             if (_bateria.Empty) oscuro = 1f;
             SetAlfa(_vinetaBateria, oscuro);
             // La viñeta se cierra hacia el soldado y una capa uniforme oscurece todo.
-            _vinetaBateria.rectTransform.localScale = Vector3.one * Mathf.Lerp(1.9f, 0.9f, oscuro);
+            _vinetaBateria.rectTransform.localScale = Vector3.one * Mathf.Lerp(0.95f, 0.5f, oscuro);
             SetAlfa(_oscuridad, oscuro * oscuro * OscuridadMaxima);
             ActualizarAlerta();
 
@@ -358,7 +362,8 @@ namespace AfterLight
             _atacados.Clear();
             foreach (var g in Generador.Todos) if (g.BajoAtaque) _atacados.Add(g);
             bool sinBalas = _combate != null && _combate.Ammo <= 0;
-            int tipo = Juego.PartidaTerminada ? 0 : _atacados.Count > 0 ? 1 : sinBalas ? 2 : 0;
+            bool jefe = Time.unscaledTime < _avisoJefeHasta && Ascendido.Actual != null && !Ascendido.Actual.Muerto;
+            int tipo = Juego.PartidaTerminada ? 0 : jefe ? 3 : _atacados.Count > 0 ? 1 : sinBalas ? 2 : 0;
 
             if (tipo == 0) { _avisoDesde = -1f; _aviso.alpha = Mathf.MoveTowards(_aviso.alpha, 0f, Time.unscaledDeltaTime * 5f); return; }
             if (tipo != _avisoTipo || _avisoDesde < 0f) { _avisoTipo = tipo; _avisoDesde = Time.unscaledTime; }
@@ -384,6 +389,19 @@ namespace AfterLight
                 }
                 _avisoDetalle.text = string.Join("     ", partes);
             }
+            else if (tipo == 3)
+            {
+                acento = HUD.Rojo;
+                var a = Ascendido.Actual;
+                Vector3 jugador = _combate != null ? _combate.transform.position : Vector3.zero;
+                Vector3 d = a.transform.position - jugador; d.y = 0f;
+                _avisoAntetitulo.text = "ALERTA  ·  JEFE FINAL";
+                _avisoTitulo.text = "EL ASCENDIDO HA APARECIDO";
+                _avisoTitulo.color = Color.Lerp(HUD.Blanco, HUD.Rojo, 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 6f));
+                string zona = RelojPartida.Actual != null ? RelojPartida.Actual.ZonaAparicion : "";
+                _avisoDetalle.text = (string.IsNullOrEmpty(zona) ? "" : zona + "  ·  ") +
+                                     $"<color=#FF5964>{d.magnitude:0} m</color>  ·  Sigue el rombo rojo";
+            }
             else
             {
                 acento = HUD.Ambar;
@@ -395,7 +413,13 @@ namespace AfterLight
                     : "Pulsa <color=#F2B85B>R</color> para recargar";
             }
             _avisoAntetitulo.color = acento;
-            foreach (var l in _avisoLineas) l.color = acento;
+            // Las líneas enmarcan el texto: tan anchas como el título o el detalle, con 40 px de margen a cada lado.
+            float ancho = Mathf.Max(380f, Mathf.Max(_avisoTitulo.preferredWidth, _avisoDetalle.preferredWidth) + 80f);
+            foreach (var l in _avisoLineas)
+            {
+                l.color = acento;
+                l.rectTransform.sizeDelta = new Vector2(ancho, l.rectTransform.sizeDelta.y);
+            }
         }
 
         private void ActualizarMarcadores()
@@ -412,28 +436,7 @@ namespace AfterLight
             foreach (var g in Generador.Todos)
             {
                 if (!_marcadores.TryGetValue(g, out var m)) _marcadores[g] = m = CrearMarcador(g);
-                Vector3 mundo = g.transform.position + Vector3.up * AlturaIcono;
-                Vector3 sp = cam.WorldToScreenPoint(mundo);
-                bool detras = sp.z < 0f;
-                RectTransformUtility.ScreenPointToLocalPointInRectangle(_lienzo, sp, null, out Vector2 local);
-                local -= _lienzo.rect.center;
-                if (detras) local = -local;                            // detrás de la cámara: hacia el lado contrario
-
-                Vector2 rel = local - centro;
-                bool fuera = detras || Mathf.Abs(rel.x) > semi.x || Mathf.Abs(rel.y) > semi.y;
-                Vector2 dir = rel.sqrMagnitude > 1e-4f ? rel.normalized : Vector2.down;
-                if (fuera)
-                {
-                    float k = Mathf.Min(semi.x / Mathf.Max(Mathf.Abs(rel.x), 1e-3f), semi.y / Mathf.Max(Mathf.Abs(rel.y), 1e-3f));
-                    local = centro + rel * k;
-                }
-                m.Raiz.anchoredPosition = local;
-                m.Flecha.gameObject.SetActive(fuera);
-                if (fuera)
-                {
-                    m.Flecha.anchoredPosition = dir * 30f;
-                    m.Flecha.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg - 45f);
-                }
+                Colocar(m, g.transform.position + Vector3.up * AlturaIcono, cam, centro, semi);
 
                 Color color = g.BajoAtaque ? (Mathf.Repeat(Time.unscaledTime * 3f, 1f) < 0.5f ? HUD.Rojo : HUD.Blanco)
                             : g.Operativo ? HUD.Verde
@@ -443,6 +446,87 @@ namespace AfterLight
                 m.Distancia.text = $"{d.magnitude:0} m";
                 m.Raiz.localScale = Vector3.one * (g.BajoAtaque ? 1.25f : 1f);
             }
+            ActualizarJefe(cam, centro, semi, jugador);
+        }
+
+        // Pone el marcador sobre el punto del mundo; si queda fuera de la pantalla (o detrás de la cámara) lo pega al borde
+        // con una flecha hacia él.
+        private void Colocar(Marcador m, Vector3 mundo, Camera cam, Vector2 centro, Vector2 semi)
+        {
+            Vector3 sp = cam.WorldToScreenPoint(mundo);
+            bool detras = sp.z < 0f;
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(_lienzo, sp, null, out Vector2 local);
+            local -= _lienzo.rect.center;
+            if (detras) local = -local;                            // detrás de la cámara: hacia el lado contrario
+
+            Vector2 rel = local - centro;
+            bool fuera = detras || Mathf.Abs(rel.x) > semi.x || Mathf.Abs(rel.y) > semi.y;
+            Vector2 dir = rel.sqrMagnitude > 1e-4f ? rel.normalized : Vector2.down;
+            if (fuera)
+            {
+                float k = Mathf.Min(semi.x / Mathf.Max(Mathf.Abs(rel.x), 1e-3f), semi.y / Mathf.Max(Mathf.Abs(rel.y), 1e-3f));
+                local = centro + rel * k;
+            }
+            m.Raiz.anchoredPosition = local;
+            m.Flecha.gameObject.SetActive(fuera);
+            if (fuera)
+            {
+                m.Flecha.anchoredPosition = dir * 30f;
+                m.Flecha.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg - 45f);
+            }
+        }
+
+        // ------------------------------------------------------------------ Ascendido
+        // Al aparecer: aviso central durante AvisoJefeSegundos, sacudida de cámara y un rombo rojo que lo sigue toda la
+        // pelea (pegado al borde con una flecha si queda fuera de la pantalla) con su distancia.
+        private void ActualizarJefe(Camera cam, Vector2 centro, Vector2 semi, Vector3 jugador)
+        {
+            var a = Ascendido.Actual;
+            if (a != _jefeVisto)
+            {
+                _jefeVisto = a;
+                if (a != null)
+                {
+                    _avisoJefeHasta = Time.unscaledTime + AvisoJefeSegundos;
+                    if (_camara != null) _camara.Sacudir(0.35f);
+                }
+            }
+            bool vivo = a != null && !a.Muerto;
+            if (_marcadorJefe == null && vivo) _marcadorJefe = CrearMarcadorJefe();
+            if (_marcadorJefe == null) return;
+            _marcadorJefe.Raiz.gameObject.SetActive(vivo);
+            if (!vivo) return;
+
+            Colocar(_marcadorJefe, a.transform.position + Vector3.up * 4.2f, cam, centro, semi);
+            Color color = Mathf.Repeat(Time.unscaledTime * 2f, 1f) < 0.6f ? HUD.Rojo : HUD.Blanco;
+            _marcadorJefe.Icono.color = color; _marcadorJefe.FlechaImg.color = color;
+            Vector3 d = a.transform.position - jugador; d.y = 0f;
+            _marcadorJefe.Distancia.text = $"ASCENDIDO  ·  {d.magnitude:0} m";
+            float latido = Time.unscaledTime < _avisoJefeHasta ? 1.25f + 0.15f * Mathf.Sin(Time.unscaledTime * 8f) : 1.1f;
+            _marcadorJefe.Raiz.localScale = Vector3.one * latido;
+        }
+
+        private Marcador CrearMarcadorJefe()
+        {
+            var m = new Marcador();
+            m.Raiz = new GameObject("Marcador_Ascendido", typeof(RectTransform)).GetComponent<RectTransform>();
+            m.Raiz.SetParent(_lienzo, false);
+            m.Raiz.anchorMin = m.Raiz.anchorMax = new Vector2(0.5f, 0.5f);
+            m.Raiz.sizeDelta = new Vector2(48f, 48f);
+            // Rombo grande: distinto del rayo de los generadores.
+            var icono = Hijo(m.Raiz, "Icono", new Vector2(22f, 22f), Vector2.zero);
+            icono.localRotation = Quaternion.Euler(0f, 0f, 45f);
+            m.Icono = icono.gameObject.AddComponent<Image>(); m.Icono.raycastTarget = false;
+            m.Flecha = Hijo(m.Raiz, "Flecha", new Vector2(12f, 12f), Vector2.zero);
+            m.FlechaImg = m.Flecha.gameObject.AddComponent<Image>(); m.FlechaImg.raycastTarget = false;
+            m.Distancia = Hijo(m.Raiz, "Distancia", new Vector2(220f, 20f), new Vector2(0f, -32f)).gameObject.AddComponent<TextMeshProUGUI>();
+            var etiqueta = Buscar<TMP_Text>(transform, "VidaEtiqueta");
+            if (etiqueta != null) m.Distancia.font = etiqueta.font;
+            else if (_hud.EnlaceTexto != null) m.Distancia.font = _hud.EnlaceTexto.font;
+            m.Distancia.fontSize = 14; m.Distancia.alignment = TextAlignmentOptions.Center; m.Distancia.color = HUD.Rojo;
+            m.Distancia.characterSpacing = 3f;
+            m.Distancia.raycastTarget = false; m.Distancia.textWrappingMode = TextWrappingModes.NoWrap;
+            return m;
         }
 
         private Marcador CrearMarcador(Generador g)

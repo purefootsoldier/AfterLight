@@ -50,6 +50,14 @@ namespace AfterLight
         public EstadoGenerador Estado { get; private set; } = EstadoGenerador.Averiado;
         public float Progreso { get; private set; }
         public float Integridad { get; private set; }
+
+        // GEN-001 Carcasa reforzada: sube la integridad máxima; si está operativo, la integridad sube lo mismo.
+        public void SetIntegridadMaxima(float maxima)
+        {
+            float delta = maxima - IntegridadMaxima;
+            IntegridadMaxima = Mathf.Max(1f, maxima);
+            if (Operativo) Integridad = Mathf.Clamp(Integridad + Mathf.Max(0f, delta), 0f, IntegridadMaxima);
+        }
         public bool Operativo => Estado == EstadoGenerador.Operativo;
         public bool BajoAtaque => Operativo && Time.time < _ataqueHasta;
         public bool Invulnerable => Time.time < _invulnerableHasta;

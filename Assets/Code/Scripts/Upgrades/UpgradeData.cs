@@ -11,6 +11,7 @@ namespace AfterLight
         DanoArma, Cadencia, TiempoRecarga, Cargador, AlcanceArma,
         Velocidad, VelocidadApuntando,
         VelocidadReparacion, RadioRecoleccion, CuracionGenerador,
+        IntegridadGenerador, RecargaGenerador,          // GEN-001 y GEN-002 (al final: no cambia el número de las demás)
     }
 
     // Carta de mejora (GDD: Contenido > Objetos y Coleccionables > Mejora; catálogo en AfterLight_Stats.xlsx).

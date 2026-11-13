@@ -21,6 +21,7 @@ namespace AfterLight
         [TextArea] public string[] Mensajes = { "Eco-10, ilumina al objetivo antes de abrir fuego." };
 
         private static PantallaCarga _actual;
+        public static bool Visible => _actual != null;
         private string _escena;
 
         public static void Cargar(string escena)
@@ -64,6 +65,11 @@ namespace AfterLight
             Ancho(1f);
             op.allowSceneActivation = true;
             while (!op.isDone) yield return null;
+            if (_escena == Juego.EscenaPartida && !PartidaPreparada())
+            {
+                MostrarError();
+                yield break;
+            }
             Juego.Reiniciar();
 
             for (float f = 0f; f < 0.35f; f += Time.unscaledDeltaTime)     // fundido de salida
@@ -73,6 +79,27 @@ namespace AfterLight
             }
             _actual = null;
             Destroy(gameObject);
+        }
+
+        private static bool PartidaPreparada()
+        {
+            var jugador = FindAnyObjectByType<PlayerController>();
+            if (jugador == null || jugador.GetComponent<Health>() == null ||
+                jugador.GetComponent<BatterySystem>() == null || jugador.GetComponent<InputHandler>() == null)
+                return false;
+
+            var combate = jugador.GetComponent<PlayerCombat>();
+            var mejoras = jugador.GetComponent<UpgradeSystem>();
+            var reloj = RelojPartida.Actual;
+            var fin = FinPartida.Actual;
+            var director = DirectorIA.Actual;
+            return Camera.main != null && HUD.Actual != null &&
+                   combate != null && combate.BulletPrefab != null && (combate.BulletOrigin != null || combate.Muzzle != null) &&
+                   mejoras != null && mejoras.Catalogo.Exists(carta => carta != null && carta.Disponible) &&
+                   reloj != null && reloj.PrefabAscendido != null &&
+                   fin != null && fin.PanelVictoria != null && fin.PanelGameOver != null &&
+                   director != null && director.Catalogo.Exists(tipo => tipo != null && tipo.Prefab != null) &&
+                   Generador.Todos.Count > 0;
         }
 
         private void Ancho(float t)

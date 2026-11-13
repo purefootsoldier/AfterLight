@@ -8,9 +8,10 @@ namespace AfterLight
     {
         [SerializeField] private PlayerController playerController;
         [SerializeField] private PlayerCombat playerCombat;
-        [Tooltip("Corre sin mantener nada y Sprint (Shift izquierdo / pulsar el stick) hace caminar. Desactivado: camina y Sprint corre")]
+        [Tooltip("Corre por defecto. Shift activa el dash")]
         public bool RunByDefault = true;
-        private InputAction _moveAction, _attackAction, _reloadAction, _sprintAction;
+        private InputAction _moveAction, _attackAction, _reloadAction, _dashAction;
+        private bool _esperaSoltarDisparo;
 
         private void Start()
         {
@@ -19,18 +20,23 @@ namespace AfterLight
             _moveAction = InputSystem.actions.FindAction("Player/Move");
             _attackAction = InputSystem.actions.FindAction("Player/Attack");
             _reloadAction = InputSystem.actions.FindAction("Player/Reload");
-            _sprintAction = InputSystem.actions.FindAction("Player/Sprint");
+            _dashAction = InputSystem.actions.FindAction("Player/Dash") ?? InputSystem.actions.FindAction("Player/Sprint");
         }
 
         private void Update()
         {
-            if (Juego.EntradaBloqueada) return;    // pausa o fin de partida
-            // Corre por defecto; mantener Sprint lo invierte (camina). Con RunByDefault apagado es al revés.
-            // Disparar corta la carrera: se apunta caminando, con el arma al hombro y el torso estable.
-            // Hacia atrás también camina (PlayerController.MaxSprintAngle).
-            bool firing = _attackAction.IsPressed();
-            bool sprintHeld = _sprintAction != null && _sprintAction.IsPressed();
-            playerController.Move(_moveAction.ReadValue<Vector2>(), RunByDefault != sprintHeld && !firing);
+            if (Juego.EntradaBloqueada)
+            {
+                _esperaSoltarDisparo = true;
+                return;
+            }
+            // Mantener Shift repite el dash cuando termina su recarga.
+            bool attackHeld = _attackAction.IsPressed();
+            if (!attackHeld) _esperaSoltarDisparo = false;
+            bool firing = attackHeld && !_esperaSoltarDisparo;
+            Vector2 movement = _moveAction.ReadValue<Vector2>();
+            if (_dashAction != null && _dashAction.IsPressed()) playerController.IntentarDash(movement);
+            playerController.Move(movement, RunByDefault && !firing);
             if (Mouse.current != null) playerController.AimAt(Mouse.current.position.ReadValue());
 
             // Después de apuntar, para que la bala salga hacia donde está el cursor en este frame.

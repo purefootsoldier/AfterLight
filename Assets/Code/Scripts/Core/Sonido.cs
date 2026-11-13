@@ -42,6 +42,15 @@ namespace AfterLight
             fuente.PlayOneShot(clip, grupo.Volumen * volumen * Configuracion.Efectos);
         }
 
+        // Línea hablada (Enlace, Issac) con el volumen de Voces de Opciones. Hoy no hay diálogos grabados: queda lista para
+        // cuando se incorporen (GDD: Diálogos y Narrativa, voces y doblaje por definir).
+        public static void ReproducirVoz(AudioSource fuente, AudioClip clip, float volumen = 1f)
+        {
+            if (fuente == null || clip == null) return;
+            fuente.pitch = 1f;
+            fuente.PlayOneShot(clip, volumen * Configuracion.Voces);
+        }
+
         // Fuente 3D lista para un objeto del mapa: se oye de cerca y se apaga hacia DistanciaMaxima.
         public static AudioSource CrearFuente3D(GameObject objeto, float distanciaMaxima = 18f)
         {

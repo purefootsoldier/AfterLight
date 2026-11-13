@@ -493,6 +493,7 @@ GameObject:
   - component: {fileID: 1956093454991460053}
   - component: {fileID: 2590137423233483590}
   - component: {fileID: 5930864921645635263}
+  - component: {fileID: 2111256359550928597}
   m_Layer: 0
   m_Name: Jugador
   m_TagString: Untagged
@@ -668,6 +669,7 @@ MonoBehaviour:
   Range: 12
   MagazineSize: 12
   ReloadTime: 1.8
+  MaxDesvio: 50
 --- !u!114 &5067057923835771656
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -785,6 +787,8 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 9e89a5619d8ee244fb229e355af6fa07, type: 2}
   - {fileID: 11400000, guid: 40626703da6b69042bfa619c01b381da, type: 2}
   - {fileID: 11400000, guid: 3dafffe66bd118b4695400758297cef2, type: 2}
+  - {fileID: 11400000, guid: f933c9884ce7d02428686443ca9c5862, type: 2}
+  - {fileID: 11400000, guid: 7363047b22168a548b48157dac19ef66, type: 2}
   OpcionesPorSeleccion: 3
 --- !u!114 &1956093454991460053
 MonoBehaviour:
@@ -802,6 +806,12 @@ MonoBehaviour:
   CristalesPrimerNivel: 5
   IncrementoPorNivel: 3
   RadioRecoleccion: 1.5
+  RachaDano: 5
+  RachaCadencia: 10
+  RachaVelocidad: 20
+  BonoDano: 0.15
+  BonoCadencia: 0.15
+  BonoVelocidad: 0.1
 --- !u!114 &2590137423233483590
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -833,6 +843,18 @@ MonoBehaviour:
   VelocidadReparacion: 10
   CuracionAlRestaurar: 0
   Margen: 0.8
+--- !u!114 &2111256359550928597
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6038845261106466445}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 247f7877ce09c4f40816d0e797a98b94, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::AfterLight.InteraccionObjetos
 --- !u!1 &6569693545667253255
 GameObject:
   m_ObjectHideFlags: 0

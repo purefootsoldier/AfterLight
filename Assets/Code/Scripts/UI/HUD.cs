@@ -10,7 +10,8 @@ namespace AfterLight
 
     // HUD de la partida (GDD: Interfaz Visual > HUD). Munición, recarga y mira los lee del jugador; vida, batería,
     // generadores, nivel, cristales, racha e indicación de reparar los envían sus sistemas con Set*/Mostrar*.
-    // El reloj del Ascendido y los potenciadores todavía no tienen sistema: muestran los «Valores de prueba» del Inspector.
+    // El reloj del Ascendido lo actualiza RelojPartida; los potenciadores todavía no tienen sistema: muestran los
+    // «Valores de prueba» del Inspector.
     public class HUD : MonoBehaviour
     {
         [Serializable]
@@ -23,6 +24,7 @@ namespace AfterLight
             public float AnchoBarra = 214f;
             [Tooltip("Marco rojo de la fila mientras el generador está bajo ataque. Vacío = se crea al empezar")]
             public Image[] Marco = new Image[0];
+            [NonSerialized] public float Fraccion;
         }
 
         [Header("Referencias")]
@@ -61,18 +63,25 @@ namespace AfterLight
 
         public static HUD Actual { get; private set; }
         private float _enlaceHasta = -1f;
+        private float _enlaceTamano;
+        // Cuánto crecen los mensajes de Enlace, Issac y los registros con «Tamaño de texto: grande».
+        public const float FactorTextoGrande = 1.25f;
 
         private void Awake()
         {
             Actual = this;
             if (Combate == null) Combate = FindAnyObjectByType<PlayerCombat>();
             if (Enlace) Enlace.alpha = 0f;
+            if (EnlaceTexto) _enlaceTamano = EnlaceTexto.fontSize;
             PrepararInteraccion();
             if (Interaccion) Interaccion.SetActive(false);
             // Viñeta de daño, oscuridad por batería, avisos de recarga e indicadores de generadores.
             if (GetComponent<RetroalimentacionHUD>() == null) gameObject.AddComponent<RetroalimentacionHUD>();
             // Iconos de las mejoras elegidas, en el sitio de «Potenciadores».
             if (GetComponent<MejorasHUD>() == null) gameObject.AddComponent<MejorasHUD>();
+            // Barra del Ascendido durante el combate final y panel de Issac y de los registros.
+            if (GetComponent<JefeHUD>() == null) gameObject.AddComponent<JefeHUD>();
+            if (GetComponent<ComunicacionHUD>() == null) gameObject.AddComponent<ComunicacionHUD>();
         }
 
         private void Start() => AplicarValoresDePrueba();
@@ -125,7 +134,8 @@ namespace AfterLight
             }
             if (g.Porcentaje) g.Porcentaje.text = $"{porcentaje}%";
             if (g.Rayo) g.Rayo.color = estado == EstadoGenerador.Reparando ? Blanco : c;
-            if (g.Barra) g.Barra.sizeDelta = new Vector2(g.AnchoBarra * Mathf.Clamp01(porcentaje / 100f), g.Barra.sizeDelta.y);
+            g.Fraccion = Mathf.Clamp01(porcentaje / 100f);
+            AjustarBarra(g);
             if (g.BarraImagen) g.BarraImagen.color = estado == EstadoGenerador.Reparando ? Rosa : Blanco;
         }
 
@@ -136,6 +146,24 @@ namespace AfterLight
             if (Generadores == null || indice < 0 || indice >= Generadores.Length || segundos <= 0f) return;
             var g = Generadores[indice];
             if (g.Porcentaje) g.Porcentaje.text += $"  <color=#{ColorUtility.ToHtmlStringRGB(Gris)}>· {Mathf.CeilToInt(segundos)} s</color>";
+            AjustarBarra(g);
+        }
+
+        // La barra (y su fondo) termina 8 px antes del porcentaje: si el texto crece, por ejemplo con los segundos de
+        // enfriamiento, la barra se acorta en lugar de quedar debajo del texto.
+        private static void AjustarBarra(FilaGenerador g)
+        {
+            if (g.Barra == null) return;
+            float ancho = g.AnchoBarra;
+            if (g.Porcentaje != null)
+            {
+                var pr = g.Porcentaje.rectTransform;
+                float inicioTexto = pr.anchoredPosition.x + pr.sizeDelta.x * (1f - pr.pivot.x) - g.Porcentaje.preferredWidth;
+                ancho = Mathf.Clamp(inicioTexto - 8f - g.Barra.anchoredPosition.x, 40f, g.AnchoBarra);
+            }
+            g.Barra.sizeDelta = new Vector2(ancho * g.Fraccion, g.Barra.sizeDelta.y);
+            var fondo = g.Barra.parent != null ? g.Barra.parent.Find("BarraFondo") as RectTransform : null;
+            if (fondo != null) fondo.sizeDelta = new Vector2(ancho, fondo.sizeDelta.y);
         }
 
         // GDD: bajo ataque, texto y rayo rojos y la fila con marco rojo.
@@ -233,9 +261,35 @@ namespace AfterLight
             }
         }
 
+        // Potenciadores de racha activos, en rojo bajo el número de la racha. Al ganar uno nuevo laten un momento.
+        private TMP_Text _potenciadores;
+        private float _potenciadoresDesde = -10f;
+        public void SetPotenciadores(string texto)
+        {
+            if (_potenciadores == null)
+            {
+                var r = new GameObject("PotenciadoresRacha", typeof(RectTransform)).GetComponent<RectTransform>();
+                r.SetParent(Lienzo != null ? Lienzo : (RectTransform)transform, false);
+                r.anchorMin = r.anchorMax = r.pivot = new Vector2(1f, 1f);
+                r.anchoredPosition = new Vector2(-64f, -136f); r.sizeDelta = new Vector2(460f, 20f);
+                _potenciadores = r.gameObject.AddComponent<TextMeshProUGUI>();
+                if (Potenciador != null) _potenciadores.font = Potenciador.font;
+                _potenciadores.fontSize = 14; _potenciadores.color = Rojo; _potenciadores.characterSpacing = 2f;
+                _potenciadores.alignment = TextAlignmentOptions.Right; _potenciadores.textWrappingMode = TextWrappingModes.NoWrap;
+                _potenciadores.raycastTarget = false;
+            }
+            if (texto.Length > (_potenciadores.text ?? "").Length) _potenciadoresDesde = Time.unscaledTime;
+            _potenciadores.text = texto;
+        }
+
         public void MostrarEnlace(string texto, float segundos = 6f)
         {
-            if (EnlaceTexto) EnlaceTexto.text = texto;
+            if (EnlaceTexto)
+            {
+                EnlaceTexto.text = texto;
+                // Opciones > Accesibilidad > Tamaño de texto (GDD: Guardado y Configuración).
+                if (_enlaceTamano > 0f) EnlaceTexto.fontSize = _enlaceTamano * (Configuracion.TextoGrande ? FactorTextoGrande : 1f);
+            }
             _enlaceHasta = Time.unscaledTime + segundos;
         }
 
@@ -243,6 +297,10 @@ namespace AfterLight
         private void Update()
         {
             Cursor.visible = Juego.EntradaBloqueada;
+            // Jugando, el ratón no puede salir de la ventana (con dos monitores o en ventana se escapaba y se perdía la
+            // mira); en menús, pausa y fin de partida queda libre.
+            var bloqueo = Juego.EntradaBloqueada ? CursorLockMode.None : CursorLockMode.Confined;
+            if (Cursor.lockState != bloqueo) Cursor.lockState = bloqueo;
             if (Mira)
             {
                 Mira.gameObject.SetActive(!Juego.EntradaBloqueada && Mouse.current != null);
@@ -261,13 +319,24 @@ namespace AfterLight
                 if (AvisoTexto) { AvisoTexto.text = recargando ? "RECARGANDO" : "R  RECARGAR"; AvisoTexto.color = recargando ? Rosa : Blanco; }
             }
 
+            if (_potenciadores != null)
+            {
+                float k = Mathf.Clamp01((Time.unscaledTime - _potenciadoresDesde) / 0.6f);
+                _potenciadores.rectTransform.localScale = Vector3.one * (1f + 0.25f * (1f - k));
+                _potenciadores.color = Color.Lerp(Blanco, Rojo, k);
+            }
             if (Enlace)
             {
-                float objetivo = Time.unscaledTime < _enlaceHasta ? 1f : 0f;
+                // El panel de comunicaciones ocupa el mismo sitio: mientras se ve, Enlace espera oculto.
+                float objetivo = Time.unscaledTime < _enlaceHasta && !ComunicacionHUD.Visible ? 1f : 0f;
                 Enlace.alpha = Mathf.MoveTowards(Enlace.alpha, objetivo, Time.unscaledDeltaTime * 2f);
             }
         }
 
-        private void OnDisable() => Cursor.visible = true;
+        private void OnDisable()
+        {
+            Cursor.visible = true;
+            Cursor.lockState = CursorLockMode.None;
+        }
     }
 }
